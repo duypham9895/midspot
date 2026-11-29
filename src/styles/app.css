@@ -382,6 +382,7 @@ small { font-size: var(--text-sm); }
   transition-behavior: allow-discrete;
 }
 .key-dialog[open] { opacity: 1; transform: translateY(0); }
+html:has(.key-dialog[open]) { overflow-y: hidden; }
 .key-dialog::backdrop { background: #11181c99; }
 .key-dialog form { gap: 16px; }
 .key-dialog h2 { font-size: var(--text-heading); }
@@ -404,6 +405,8 @@ small { font-size: var(--text-sm); }
 }
 
 @media (max-width: 1023px) {
+  html { scroll-padding-block-start: calc(53px + env(safe-area-inset-top) + 4px); }
+
   .midspot[data-sheet-expanded="true"] {
     grid-template-areas: "header" "toggle" "panel";
     grid-template-rows: auto auto 1fr;
