@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { LIMITS, MIDSPOT_TEST_IDS as ids, type MidspotViewState } from '../contracts/midspot';
 import { Icon } from './Icon';
+import { GoogleMap } from './GoogleMap';
 
 const cityViews = {
   hcmc: { lat: 10.784, lng: 106.704, range: 0.13, label: 'TP. Hồ Chí Minh', river: 'Sông Sài Gòn' },
@@ -28,10 +29,13 @@ function MapDrawing({ city }: { city: MidspotViewState['city'] }) {
 interface MapStageProps {
   state: MidspotViewState;
   embedUrl?: string;
+  useGoogleMap: boolean;
+  keepGoogleMap: boolean;
+  onGoogleFailure: () => void;
   onSelectVenue: (id: string) => void;
 }
 
-export function MapStage({ state, embedUrl, onSelectVenue }: MapStageProps) {
+export function MapStage({ state, embedUrl, useGoogleMap, keepGoogleMap, onGoogleFailure, onSelectVenue }: MapStageProps) {
   const city = cityViews[state.city];
   const venues = state.venues.slice(0, LIMITS.MAX_VENUES_PER_SEARCH);
   const selectedVenue = venues.find(({ placeId }) => placeId === state.selectedVenueId);
@@ -50,7 +54,12 @@ export function MapStage({ state, embedUrl, onSelectVenue }: MapStageProps) {
 
   return (
     <section id="midspot-map-canvas" className="map-stage" aria-label="Bản đồ điểm hẹn" data-testid={ids.mapCanvas}>
-      {embedUrl ? (
+      {keepGoogleMap && (
+        <div className="google-map-host" hidden={!useGoogleMap}>
+          <GoogleMap state={state} onFailure={onGoogleFailure} onSelectVenue={onSelectVenue} />
+        </div>
+      )}
+      {useGoogleMap ? null : embedUrl ? (
         <iframe title="Google Maps Embed" src={embedUrl} referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
       ) : (
         <>

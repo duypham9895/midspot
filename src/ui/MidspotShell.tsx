@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   LIMITS, MIDSPOT_TEST_IDS as ids, type MidspotActions, type MidspotViewState,
 } from '../contracts/midspot';
 import { CURATED_PRESETS, PLACE_CATEGORIES } from '../mocks/midspotFixtures';
 import { Icon, type IconName } from './Icon';
 import { MapStage } from './MapStage';
+import { googleMapsConfig } from './googleMaps';
 import { VenueResults } from './VenueResults';
 
 export interface MidspotShellProps {
@@ -24,6 +25,8 @@ function isHttpUrl(value: string) {
 export function MidspotShell({ state, actions }: MidspotShellProps) {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
   const [showSchematic, setShowSchematic] = useState(false);
+  const [startedGoogleMap, setStartedGoogleMap] = useState(false);
+  const [googleFailed, setGoogleFailed] = useState(false);
   const [embedForError, setEmbedForError] = useState<MidspotViewState['error']>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const keyInput = useRef<HTMLInputElement>(null);
@@ -41,11 +44,17 @@ export function MidspotShell({ state, actions }: MidspotShellProps) {
   const recovering = state.status === 'error' && state.error?.recoverableToEmbed && embedForError === state.error;
   const embedRequired = state.mapMode === 'embed' || Boolean(recovering);
   const cityMap = `https://www.google.com/maps?${new URLSearchParams({ q: cityName, output: 'embed' })}`;
-  const embedUrl = showSchematic && !embedRequired
+  const useGoogleMap = !showSchematic && !embedRequired && !googleFailed
+    && Boolean(googleMapsConfig) && state.origins.length > 0;
+  const embedUrl = showSchematic || useGoogleMap
     ? undefined
     : state.midpoint?.embedSearchUrl ?? (recovering ? cityEmbed : cityMap);
   const searchUrl = new URL(state.midpoint?.embedSearchUrl ?? cityEmbed);
   searchUrl.searchParams.delete('output');
+
+  useEffect(() => {
+    if (useGoogleMap) setStartedGoogleMap(true);
+  }, [useGoogleMap]);
 
   function toggleTheme() {
     const next = theme === 'dark' ? 'light' : 'dark';
@@ -203,7 +212,7 @@ export function MidspotShell({ state, actions }: MidspotShellProps) {
           </div>}
           {state.status === 'quota_fallback' && <div className="notice notice-quota flow" data-testid={ids.quotaFallbackBanner}>
             <h2><Icon name="clock" /> Đã hết lượt tìm miễn phí hôm nay</h2>
-            <p>Midspot đã chuyển sang Google Maps Embed ($0).</p>
+            <p>{showSchematic ? 'Đang xem sơ đồ Midspot.' : 'Midspot đã chuyển sang Google Maps Embed ($0).'}</p>
             <div className="notice-actions">
               <a className="button" href={searchUrl.href} target="_blank" rel="noreferrer">Mở Google Maps <Icon name="external" /></a>
               <button className="button" type="button" onClick={(event) => openKeyDialog(event.currentTarget)}>Dùng key riêng</button>
@@ -214,15 +223,20 @@ export function MidspotShell({ state, actions }: MidspotShellProps) {
       </section>
 
       <div id="midspot-map" className="map-region">
-        {!embedRequired && (
-          <div className="map-toolbar">
-            <button type="button" className="button button-quiet" aria-controls="midspot-map-canvas"
-              onClick={() => setShowSchematic(!showSchematic)}>
-              {showSchematic ? 'Xem Google Maps' : 'Xem sơ đồ Midspot'}
-            </button>
-          </div>
-        )}
-        <MapStage state={state} embedUrl={embedUrl} onSelectVenue={actions.onSelectVenue} />
+        <div className="map-toolbar">
+          {!showSchematic && (googleFailed || (!googleMapsConfig && state.origins.length > 0)) && (
+            <p className="map-toolbar-status" role="status">
+              {googleFailed ? 'Bản đồ tương tác chưa tải được. Xem ghim bằng sơ đồ Midspot.' : 'Có thể xem các ghim trong sơ đồ Midspot.'}
+            </p>
+          )}
+          <button type="button" className="button button-quiet" aria-controls="midspot-map-canvas"
+            onClick={() => setShowSchematic(!showSchematic)}>
+            {showSchematic ? 'Xem Google Maps' : 'Xem sơ đồ Midspot'}
+          </button>
+        </div>
+        <MapStage state={state} embedUrl={embedUrl} useGoogleMap={useGoogleMap}
+          keepGoogleMap={!googleFailed && (startedGoogleMap || useGoogleMap)}
+          onGoogleFailure={() => setGoogleFailed(true)} onSelectVenue={actions.onSelectVenue} />
       </div>
 
       <dialog ref={dialog} className="key-dialog" aria-labelledby="key-heading" onClose={() => {
