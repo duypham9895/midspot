@@ -6,6 +6,7 @@ import { directDistanceKm } from '../mocks/calculatePreview';
 import { CURATED_PRESETS, PLACE_CATEGORIES } from '../mocks/midspotFixtures';
 import { Icon, type IconName } from './Icon';
 import { MapStage } from './MapStage';
+import { hasVietmapTilemapKey } from './VietmapMap';
 import { googleMapsConfig, meetingRoutesEnabled } from './googleMaps';
 import { VietmapMeetingRoutes } from './VietmapMeetingRoutes';
 import { VenueResults } from './VenueResults';
@@ -29,11 +30,7 @@ function isHttpUrl(value: string) {
 
 export function MidspotShell({ state, actions, previewEstimate }: MidspotShellProps) {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
-  const [showSchematic, setShowSchematic] = useState(false);
-  const [vappPreview] = useState(() => {
-    const query = new URLSearchParams(window.location.search);
-    return query.get('mock') === '1' && query.get('map') === 'vapp';
-  });
+  const [vietmapFailed, setVietmapFailed] = useState(false);
   const [startedGoogleMap, setStartedGoogleMap] = useState(false);
   const [googleFailed, setGoogleFailed] = useState(false);
   const [embedForError, setEmbedForError] = useState<MidspotViewState['error']>(null);
@@ -53,20 +50,10 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
   const recovering = state.status === 'error' && state.error?.recoverableToEmbed && embedForError === state.error;
   const embedRequired = state.mapMode === 'embed' || Boolean(recovering);
   const cityMap = `https://www.google.com/maps?${new URLSearchParams({ q: cityName, output: 'embed' })}`;
-  // This opt-in preview only passes public sample points to the external iframe.
-  const vappPointsArePublic = state.origins.every((origin) => origin.source === 'preset');
-  const viewSchematic = showSchematic || vappPreview;
-  const vappPoints = [...state.origins, ...(state.midpoint ? [state.midpoint] : [])];
-  const vappEmbed = new URL('https://map.vapp.vn/');
-  vappEmbed.searchParams.set('embed', '1');
-  if (vappPoints.length) {
-    vappEmbed.searchParams.set('markers', vappPoints.map(({ lng, lat }) => `${lng},${lat}`).join(';'));
-  }
-  const useGoogleMap = !viewSchematic && !embedRequired && !googleFailed
+  const useVietmap = hasVietmapTilemapKey && !vietmapFailed && !embedRequired;
+  const useGoogleMap = !useVietmap && !embedRequired && !googleFailed
     && Boolean(googleMapsConfig) && state.origins.length > 0;
-  const embedUrl = viewSchematic || useGoogleMap
-    ? undefined
-    : state.midpoint?.embedSearchUrl ?? (recovering ? cityEmbed : cityMap);
+  const embedUrl = state.midpoint?.embedSearchUrl ?? (recovering ? cityEmbed : cityMap);
   const previewCenter = previewEstimate && (state.status === 'success' || state.status === 'empty') ? state.midpoint : null;
   const categoryLabel = state.selectedCategory === 'custom'
     ? state.customQuery.trim() || 'Tuỳ chọn'
@@ -239,7 +226,7 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
           </div>}
           {state.status === 'quota_fallback' && <div className="notice notice-quota flow" data-testid={ids.quotaFallbackBanner}>
             <h2><Icon name="clock" /> Đã hết lượt tìm miễn phí hôm nay</h2>
-            <p>{viewSchematic ? 'Đang xem sơ đồ Midspot.' : 'Midspot đã chuyển sang Google Maps Embed ($0).'}</p>
+            <p>Midspot đã chuyển sang Google Maps Embed ($0).</p>
             <div className="notice-actions">
               <a className="button" href={searchUrl.href} target="_blank" rel="noreferrer">Mở Google Maps <Icon name="external" /></a>
               <button className="button" type="button" onClick={(event) => openKeyDialog(event.currentTarget)}>Dùng key riêng</button>
@@ -274,28 +261,17 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
 
       <div id="midspot-map" className="map-region">
         <div className="map-toolbar">
-          {vappPreview ? (
-            <>
-              <p className="map-toolbar-status" role="status">Sơ đồ Midspot · {state.origins.length} mốc</p>
-              {vappPointsArePublic && vappPoints.length > 0 && (
-                <a className="button button-quiet" href={vappEmbed.href} target="_blank" rel="noreferrer">Mở Vapp</a>
-              )}
-            </>
-          ) : !showSchematic && (googleFailed || (!googleMapsConfig && state.origins.length > 0)) && (
-            <p className="map-toolbar-status" role="status">
-              {googleFailed ? 'Bản đồ tương tác chưa tải được. Xem ghim bằng sơ đồ Midspot.' : 'Có thể xem các ghim trong sơ đồ Midspot.'}
-            </p>
-          )}
-          {!vappPreview && (
-            <button type="button" className="button button-quiet" aria-controls="midspot-map-canvas"
-              onClick={() => setShowSchematic(!showSchematic)}>
-              {showSchematic ? 'Xem Google Maps' : 'Xem sơ đồ Midspot'}
-            </button>
-          )}
+          <p className="map-toolbar-status" role="status">
+            {useVietmap ? 'Bản đồ VIETMAP'
+              : vietmapFailed ? 'VIETMAP chưa tải được. Đang xem Google Maps.'
+                : !hasVietmapTilemapKey ? 'Đang xem Google Maps · Bản đồ VIETMAP cần Tilemap key'
+                  : 'Đang xem Google Maps'}
+          </p>
         </div>
-        <MapStage state={state} embedUrl={embedUrl} embedTitle="Google Maps Embed" useGoogleMap={useGoogleMap}
+        <MapStage state={state} embedUrl={embedUrl} useGoogleMap={useGoogleMap} useVietmap={useVietmap}
           keepGoogleMap={!googleFailed && (startedGoogleMap || useGoogleMap)}
-          onGoogleFailure={() => setGoogleFailed(true)} onSelectVenue={actions.onSelectVenue} />
+          onGoogleFailure={() => setGoogleFailed(true)} onVietmapFailure={() => setVietmapFailed(true)}
+          onSelectVenue={actions.onSelectVenue} />
       </div>
 
       <dialog ref={dialog} className="key-dialog" aria-labelledby="key-heading" onClose={() => {

@@ -66,24 +66,12 @@
 
 :root {
   --map-land: #e9eee5;
-  --map-road: #fffdf6;
-  --map-grid: #d2d9ca;
-  --map-water: #afcfd4;
-  --map-bank: #a3c5ca;
-  --map-water-text: #345964;
   --map-pin: #25454b;
   --map-pin-fg: #ffffff;
-  --map-zone: #c3dfd4;
 }
 
 :root[data-theme="dark"] {
   --map-land: #233135;
-  --map-road: #46585b;
-  --map-grid: #1b262a;
-  --map-water: #2b4b54;
-  --map-bank: #335961;
-  --map-water-text: #c5dfe3;
   --map-pin: #cde1e4;
   --map-pin-fg: #14282d;
-  --map-zone: #315c53;
 }
