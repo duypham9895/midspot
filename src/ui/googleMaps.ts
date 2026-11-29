@@ -43,6 +43,49 @@ interface MarkerLibrary {
   }) => GoogleMarker;
 }
 
+interface PolylineStyle {
+  strokeColor: string;
+  strokeOpacity: number;
+  strokeWeight: number;
+  zIndex: number;
+}
+
+export interface GooglePolyline {
+  setMap(map: GoogleMap | null): void;
+  setOptions(options: PolylineStyle): void;
+}
+
+export interface GoogleRoute {
+  distanceMeters?: number;
+  durationMillis?: number;
+  path?: MapPoint[];
+  createPolylines(): GooglePolyline[];
+}
+
+interface RoutesLibrary {
+  Route: { computeRoutes(request: {
+    origin: MapPoint;
+    destination: MapPoint;
+    travelMode: 'DRIVING';
+    routingPreference: 'TRAFFIC_UNAWARE';
+    fields: string[];
+  }): Promise<{ routes?: GoogleRoute[] }> };
+}
+
+export async function measureGoogleRoute(origin: MapPoint, destination: MapPoint) {
+  const api = (window as MapsWindow).google?.maps;
+  if (!api || authFailed) throw new Error('Google Maps Routes is unavailable.');
+  const { Route } = await api.importLibrary('routes') as RoutesLibrary;
+  const { routes } = await Route.computeRoutes({
+    origin,
+    destination,
+    travelMode: 'DRIVING',
+    routingPreference: 'TRAFFIC_UNAWARE',
+    fields: ['path', 'distanceMeters', 'durationMillis'],
+  });
+  return routes?.[0];
+}
+
 type MapsRuntime = MapsLibrary & MarkerLibrary;
 type MapsWindow = Window & {
   google?: { maps?: { importLibrary: (library: string) => Promise<unknown> } };
@@ -53,11 +96,13 @@ type MapsWindow = Window & {
 interface MapsEnv {
   VITE_GOOGLE_MAPS_API_KEY?: string;
   VITE_GOOGLE_MAPS_MAP_ID?: string;
+  VITE_ENABLE_MEETING_ROUTES?: string;
 }
 
 const env = (import.meta as ImportMeta & { env: MapsEnv }).env;
 const key = env.VITE_GOOGLE_MAPS_API_KEY?.trim();
 const mapId = env.VITE_GOOGLE_MAPS_MAP_ID?.trim();
+export const meetingRoutesEnabled = env.VITE_ENABLE_MEETING_ROUTES === '1';
 export const googleMapsConfig = key && mapId ? { key, mapId } : null;
 
 let loading: Promise<MapsRuntime> | undefined;

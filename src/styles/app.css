@@ -296,13 +296,44 @@ small { font-size: var(--text-sm); }
 .google-pin--origin { background: var(--map-pin); color: var(--map-pin-fg); border-color: var(--bg-surface); }
 .google-pin--venue { min-inline-size: 44px; min-block-size: 44px; }
 .google-pin--venue.is-selected { background: var(--accent-strong); color: var(--accent-fg); outline: 2px solid var(--bg-surface); }
+.google-pin--origin.is-selected { outline: 3px solid #1c70bf; }
 .google-pin--midpoint {
   min-block-size: 38px;
-  background: var(--accent-strong);
+  background: #943610;
   color: var(--accent-fg);
   border-color: var(--bg-surface);
   box-shadow: 0 0 0 7px var(--accent-tint);
 }
+.meeting-routes {
+  max-block-size: clamp(110px, 23dvh, 230px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 12px;
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  font-size: var(--text-sm);
+}
+.meeting-routes-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+.meeting-route-summary { border-block-start: 1px solid var(--rule); margin-block-start: 8px; padding-block: 6px; }
+.meeting-route-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-block-size: 44px;
+  inline-size: 100%;
+  padding: 4px;
+  border: 0;
+  border-block-end: 1px solid var(--rule);
+  background: transparent;
+  text-align: start;
+}
+.meeting-route-row[aria-pressed="true"] { background: var(--accent-tint); }
+.meeting-route-row span:last-child { text-align: end; }
+.meeting-route-row small { display: block; color: var(--fg-muted); }
+.meeting-route-index { color: var(--accent); font-weight: 700; }
+.meeting-links summary, .meeting-links a { display: list-item; min-block-size: 44px; padding-block: 9px; color: var(--accent); cursor: pointer; }
+.meeting-links a { display: block; border-block-start: 1px solid var(--rule); }
 .map-stage {
   position: relative;
   isolation: isolate;
@@ -452,6 +483,7 @@ html:has(.key-dialog[open]) { overflow-y: hidden; }
     grid-template-rows: auto auto 1fr;
   }
   .midspot[data-sheet-expanded="true"] .map-region { display: none; }
+  .map-stage:has(.meeting-routes) { block-size: clamp(420px, 50dvh, 590px); }
   .map-stage:has(.map-plot) {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;

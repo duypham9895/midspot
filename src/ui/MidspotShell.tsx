@@ -5,7 +5,8 @@ import {
 import { CURATED_PRESETS, PLACE_CATEGORIES } from '../mocks/midspotFixtures';
 import { Icon, type IconName } from './Icon';
 import { MapStage } from './MapStage';
-import { googleMapsConfig } from './googleMaps';
+import { googleMapsConfig, meetingRoutesEnabled } from './googleMaps';
+import { MeetingRouteLinks } from './MeetingRoutes';
 import { VenueResults } from './VenueResults';
 
 export interface MidspotShellProps {
@@ -239,6 +240,9 @@ export function MidspotShell({ state, actions }: MidspotShellProps) {
               <button className="button" type="button" onClick={(event) => openKeyDialog(event.currentTarget)}>Dùng key riêng</button>
             </div>
           </div>}
+          {(!useGoogleMap || !meetingRoutesEnabled) && state.midpoint && state.origins.length >= LIMITS.MIN_ORIGINS && (
+            <MeetingRouteLinks origins={state.origins} midpoint={state.midpoint} />
+          )}
           <VenueResults state={state} actions={actions} />
         </div>
       </section>
