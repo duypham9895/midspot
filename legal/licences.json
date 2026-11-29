@@ -1,0 +1,37 @@
+{
+  "packages": [
+    {
+      "name": "react",
+      "license": "MIT",
+      "source": "https://github.com/facebook/react"
+    },
+    {
+      "name": "react-dom",
+      "license": "MIT",
+      "source": "https://github.com/facebook/react"
+    },
+    {
+      "name": "vite",
+      "license": "MIT",
+      "source": "https://github.com/vitejs/vite"
+    },
+    {
+      "name": "@vitejs/plugin-react",
+      "license": "MIT",
+      "source": "https://github.com/vitejs/vite-plugin-react"
+    },
+    {
+      "name": "typescript",
+      "license": "Apache-2.0",
+      "source": "https://github.com/microsoft/TypeScript"
+    }
+  ],
+  "fonts": [
+    {
+      "name": "Be Vietnam Pro",
+      "license": "SIL Open Font License 1.1",
+      "source": "https://fonts.google.com/specimen/Be+Vietnam+Pro"
+    }
+  ],
+  "audio_and_media": []
+}
