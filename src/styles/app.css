@@ -272,8 +272,9 @@ small { font-size: var(--text-sm); }
 .copy-feedback { color: var(--accent); font-size: var(--text-sm); }
 .manual-copy { font-size: var(--text-sm); }
 
+.map-region { grid-area: map; display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; }
+.map-toolbar { display: flex; justify-content: flex-end; padding-inline: 12px; background: var(--bg-surface); border-block-end: 1px solid var(--rule); }
 .map-stage {
-  grid-area: map;
   position: relative;
   isolation: isolate;
   min-inline-size: 0;
@@ -421,7 +422,7 @@ html:has(.key-dialog[open]) { overflow-y: hidden; }
     grid-template-areas: "header" "toggle" "panel";
     grid-template-rows: auto auto 1fr;
   }
-  .midspot[data-sheet-expanded="true"] .map-stage { display: none; }
+  .midspot[data-sheet-expanded="true"] .map-region { display: none; }
   .map-stage:has(.map-plot) {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
@@ -472,7 +473,7 @@ html:has(.key-dialog[open]) { overflow-y: hidden; }
   .topbar { position: relative; padding-block: 8px; }
   .topbar-actions { gap: 5px; }
   .panel { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
-  .map-stage { block-size: 100%; }
+  .map-stage { flex: 1; min-block-size: 0; }
   .sheet-toggle { display: none; }
 }
 

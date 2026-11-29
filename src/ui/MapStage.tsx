@@ -49,7 +49,7 @@ export function MapStage({ state, embedUrl, onSelectVenue }: MapStageProps) {
   const center = state.midpoint && project(state.midpoint);
 
   return (
-    <section id="midspot-map" className="map-stage" aria-label="Bản đồ điểm hẹn" data-testid={ids.mapCanvas}>
+    <section id="midspot-map-canvas" className="map-stage" aria-label="Bản đồ điểm hẹn" data-testid={ids.mapCanvas}>
       {embedUrl ? (
         <iframe title="Google Maps Embed" src={embedUrl} referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
       ) : (

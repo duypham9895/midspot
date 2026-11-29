@@ -23,6 +23,7 @@ function isHttpUrl(value: string) {
 
 export function MidspotShell({ state, actions }: MidspotShellProps) {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+  const [showSchematic, setShowSchematic] = useState(false);
   const [embedForError, setEmbedForError] = useState<MidspotViewState['error']>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const keyInput = useRef<HTMLInputElement>(null);
@@ -38,9 +39,11 @@ export function MidspotShell({ state, actions }: MidspotShellProps) {
   });
   const cityEmbed = `https://www.google.com/maps?${citySearch}&output=embed`;
   const recovering = state.status === 'error' && state.error?.recoverableToEmbed && embedForError === state.error;
-  const embedUrl = state.mapMode === 'embed' && state.midpoint
-    ? state.midpoint.embedSearchUrl
-    : recovering ? state.midpoint?.embedSearchUrl ?? cityEmbed : undefined;
+  const embedRequired = state.mapMode === 'embed' || Boolean(recovering);
+  const cityMap = `https://www.google.com/maps?${new URLSearchParams({ q: cityName, output: 'embed' })}`;
+  const embedUrl = showSchematic && !embedRequired
+    ? undefined
+    : state.midpoint?.embedSearchUrl ?? (recovering ? cityEmbed : cityMap);
   const searchUrl = new URL(state.midpoint?.embedSearchUrl ?? cityEmbed);
   searchUrl.searchParams.delete('output');
 
@@ -210,7 +213,17 @@ export function MidspotShell({ state, actions }: MidspotShellProps) {
         </div>
       </section>
 
-      <MapStage state={state} embedUrl={embedUrl} onSelectVenue={actions.onSelectVenue} />
+      <div id="midspot-map" className="map-region">
+        {!embedRequired && (
+          <div className="map-toolbar">
+            <button type="button" className="button button-quiet" aria-controls="midspot-map-canvas"
+              onClick={() => setShowSchematic(!showSchematic)}>
+              {showSchematic ? 'Xem Google Maps' : 'Xem sơ đồ Midspot'}
+            </button>
+          </div>
+        )}
+        <MapStage state={state} embedUrl={embedUrl} onSelectVenue={actions.onSelectVenue} />
+      </div>
 
       <dialog ref={dialog} className="key-dialog" aria-labelledby="key-heading" onClose={() => {
         if (keyInput.current) keyInput.current.value = '';
