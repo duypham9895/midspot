@@ -1,6 +1,6 @@
 ---
 slug: midspot
-pointer: 00-discovery
+pointer: 01-spec
 created: 2026-11-29
 ---
 
@@ -10,8 +10,8 @@ created: 2026-11-29
 
 | # | Stage | Trạng thái | Artifact | Duyệt ngày |
 |---|---|---|---|---|
-| S0 | Discovery | pending | `gates/00-discovery/PRODUCT-BRIEF.md` · `LEGAL-SCREEN.md` | |
-| S1 | PRD | pending | `gates/01-spec/PRD.md` · `ACCEPTANCE.md` · `SUCCESS-CRITERIA.md` · `TRACKING-PLAN.md` · `LEGAL-REVIEW.md` | |
+| S0 | Discovery | pass | `gates/00-discovery/PRODUCT-BRIEF.md` · `LEGAL-SCREEN.md` | 2026-11-29 |
+| S1 | PRD | in-progress | `gates/01-spec/PRD.md` · `ACCEPTANCE.md` · `SUCCESS-CRITERIA.md` · `TRACKING-PLAN.md` · `LEGAL-REVIEW.md` | |
 | S2 | Design | pending | `gates/02-design/` — direction · tokens · mockup · a11y · ui-states · microcopy | |
 | S3 | Build | pending | `gates/03-build/SLICE-LOG.md` + commit `feat:` + `licences.json` | |
 | S4 | QA | pending | `gates/04-qa/VERIFICATION.md` · `REVIEW.md` · `EVENT-VERIFICATION.md` | |
@@ -31,3 +31,5 @@ Bảng định tuyến đầy đủ — phòng ban nào vào, gọi lệnh gì: 
 | Ngày | Sự kiện | Lý do |
 |---|---|---|
 | 2026-11-29 | INIT | Khởi tạo repo public duypham9895/midspot từ templates/app |
+| 2026-11-29 | DECISION | Duy chốt dùng Codex cho UI/UX web (S2/S3); Gemini soạn prompt chi tiết khi tới S2 và chuẩn bị hợp đồng tiếp quản tại docs/CODEX-UI-HANDOFF.md |
+| 2026-11-29 | APPROVE 00-discovery | Duy duyệt S0 Discovery (/vibe-approve midspot 00-discovery), đẩy con trỏ sang 01-spec |
