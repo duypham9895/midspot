@@ -9,6 +9,7 @@ export function VenueResults({ state, actions }: { state: MidspotViewState; acti
   const copyInput = useRef<HTMLTextAreaElement>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
   const venues = state.venues.slice(0, LIMITS.MAX_VENUES_PER_SEARCH);
+  const etaScale = Math.max(1, ...venues.flatMap((venue) => venue.etas.map((eta) => eta.durationMinutes)));
 
   useEffect(() => setCopyMode(null), [state.zaloSummaryText]);
   useEffect(() => {
@@ -87,7 +88,10 @@ export function VenueResults({ state, actions }: { state: MidspotViewState; acti
                 {venue.etas.map((eta) => (
                   <li key={eta.originId} data-longest={eta.durationMinutes === longest}>
                     <span>{eta.originLabel}{eta.durationMinutes === longest && <small>Xa nhất</small>}</span>
-                    <span className="num">{number.format(eta.durationMinutes)} phút · {number.format(eta.distanceKm)} km</span>
+                    <span className="num eta-value">{number.format(eta.durationMinutes)} phút · {number.format(eta.distanceKm)} km</span>
+                    <span className="eta-track" aria-hidden="true">
+                      <span style={{ inlineSize: `${(eta.durationMinutes / etaScale) * 100}%` }} />
+                    </span>
                   </li>
                 ))}
               </ul>

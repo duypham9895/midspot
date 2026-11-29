@@ -60,6 +60,7 @@ interface MapStageProps {
 export function MapStage({ state, embedUrl, onSelectVenue }: MapStageProps) {
   const city = cityViews[state.city];
   const venues = state.venues.slice(0, LIMITS.MAX_VENUES_PER_SEARCH);
+  const selectedVenue = venues.find(({ placeId }) => placeId === state.selectedVenueId);
   const points = [...state.origins, ...venues, ...(state.midpoint ? [state.midpoint] : [])];
   const range = Math.max(city.range, ...points.map(({ lat, lng }) =>
     Math.max(Math.abs(lat - city.lat), Math.abs(lng - city.lng)) * 2.65));
@@ -122,6 +123,12 @@ export function MapStage({ state, embedUrl, onSelectVenue }: MapStageProps) {
               );
             })}
           </div>
+          {selectedVenue && (
+            <div className="map-selection">
+              <strong>{selectedVenue.name}</strong>
+              <span className="num">Xa nhất {selectedVenue.maxMinutes} phút · Chênh {selectedVenue.spreadMinutes} phút</span>
+            </div>
+          )}
           <div className="map-legend">
             {state.midpoint?.crossesMajorRiver && <div className="map-warning"><Icon name="bridge" /> Có tuyến qua cầu</div>}
             <div className="legend-items">
