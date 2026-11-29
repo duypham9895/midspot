@@ -1,0 +1,23 @@
+# Every Vibe app has CI from its first commit, so "auto-merge when all checks are green"
+# always has checks to wait for (Duy, 2026-11-20). Extend the test step per app.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: No secrets or env files tracked
+        run: |
+          if git ls-files | grep -E '(^|/)\.env$|\.env\.[^e]|\.pem$|\.key$|\.p12$'; then
+            echo "Tracked secret-like file found"; exit 1; fi
+      - uses: actions/setup-node@v4
+        if: hashFiles('package.json') != ''
+        with:
+          node-version: 22
+      - name: Tests (when the app has a package.json)
+        if: hashFiles('package.json') != ''
+        run: npm ci && npm test --if-present
