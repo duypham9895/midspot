@@ -55,3 +55,9 @@ reviewer: Same vendor, same priors — no external verifier ran.
 - Tỷ lệ quán cafe/nhà hàng còn sống và độ phủ thuộc tính loại hình (`cafe`, `nhà hàng`, `bar`, `coworking`) trên dữ liệu mở `OSM / Overture` tại TP.HCM.
 - Mức độ hài lòng thực tế khi dùng `Ask Maps` (Gemini) bằng tiếng Việt tại TP.HCM so với luồng chọn `N` mốc trên Midspot.
 - Quyết định cuối của Duy ở S1 giữa: **(A) Thuần Open Stack + Outbound Google Maps Links (`$0–$15/tháng`)** hay **(B) Pure Google Maps (`Maps Embed` / `Places UI Kit`) + Hard QPD Cap / BYOK**.
+
+---
+
+## 5. Phân công UI/UX với Codex (Duy chốt 2026-11-29)
+
+- Phần UI/UX web sẽ do **Codex** thực hiện ở S2/S3 theo hợp đồng bàn giao tại [CODEX-UI-HANDOFF.md](../../docs/CODEX-UI-HANDOFF.md); khi tới S2 (sau khi chốt S1 và `src/contracts/midspot.ts`), Gemini sẽ soạn prompt chi tiết cho Codex và tiếp quản toàn bộ khâu ghép logic, kiểm định Playwright 7 khung nhìn (`LUẬT 13 · 13b · 15`) và mở PR.

@@ -31,3 +31,4 @@ Bảng định tuyến đầy đủ — phòng ban nào vào, gọi lệnh gì: 
 | Ngày | Sự kiện | Lý do |
 |---|---|---|
 | 2026-11-29 | INIT | Khởi tạo repo public duypham9895/midspot từ templates/app |
+| 2026-11-29 | DECISION | Duy chốt dùng Codex cho UI/UX web (S2/S3); Gemini soạn prompt chi tiết khi tới S2 và chuẩn bị hợp đồng tiếp quản tại docs/CODEX-UI-HANDOFF.md |
