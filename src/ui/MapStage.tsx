@@ -29,13 +29,14 @@ function MapDrawing({ city }: { city: MidspotViewState['city'] }) {
 interface MapStageProps {
   state: MidspotViewState;
   embedUrl?: string;
+  embedTitle: string;
   useGoogleMap: boolean;
   keepGoogleMap: boolean;
   onGoogleFailure: () => void;
   onSelectVenue: (id: string) => void;
 }
 
-export function MapStage({ state, embedUrl, useGoogleMap, keepGoogleMap, onGoogleFailure, onSelectVenue }: MapStageProps) {
+export function MapStage({ state, embedUrl, embedTitle, useGoogleMap, keepGoogleMap, onGoogleFailure, onSelectVenue }: MapStageProps) {
   const city = cityViews[state.city];
   const venues = state.venues.slice(0, LIMITS.MAX_VENUES_PER_SEARCH);
   const selectedVenue = venues.find(({ placeId }) => placeId === state.selectedVenueId);
@@ -60,7 +61,7 @@ export function MapStage({ state, embedUrl, useGoogleMap, keepGoogleMap, onGoogl
         </div>
       )}
       {useGoogleMap ? null : embedUrl ? (
-        <iframe title="Google Maps Embed" src={embedUrl} referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+        <iframe title={embedTitle} src={embedUrl} referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
       ) : (
         <>
           <div className="map-caption">

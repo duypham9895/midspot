@@ -273,7 +273,7 @@ small { font-size: var(--text-sm); }
 .manual-copy { font-size: var(--text-sm); }
 
 .map-region { grid-area: map; display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; }
-.map-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-inline: 12px; background: var(--bg-surface); border-block-end: 1px solid var(--rule); }
+.map-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-inline: 12px; background: var(--bg-surface); border-block-end: 1px solid var(--rule); }
 .map-toolbar-status { margin-inline-end: auto; color: var(--fg-muted); font-size: var(--text-sm); }
 .google-map-host { block-size: 100%; }
 .google-map-live { display: grid; grid-template-rows: minmax(0, 1fr) auto; block-size: 100%; }
