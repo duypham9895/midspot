@@ -7,13 +7,11 @@ import {
   type OriginPoint,
 } from './contracts/midspot';
 import {
-  buildMockZaloSummary,
   createMockScenario,
   CURATED_PRESETS,
-  MOCK_MIDPOINT_HCMC,
-  MOCK_VENUES_HCMC,
   type MockScenarioName,
 } from './mocks/midspotFixtures';
+import { calculatePreview } from './mocks/calculatePreview';
 import { MidspotShell } from './ui/MidspotShell';
 import './styles/tokens.css';
 import './styles/app.css';
@@ -34,6 +32,10 @@ function readInitialScenario(): MockScenarioName {
   return raw && valid.includes(raw) ? raw : 'idle';
 }
 
+function updateOrigins(state: MidspotViewState, origins: readonly OriginPoint[]) {
+  return state.midpoint ? calculatePreview({ ...state, origins }) : { ...state, origins };
+}
+
 function App() {
   const [state, setState] = useState<MidspotViewState>(() =>
     createMockScenario(readInitialScenario()),
@@ -43,7 +45,7 @@ function App() {
   const actions: MidspotActions = useMemo(
     () => ({
       onSelectCity: (city) =>
-        setState((s) => ({
+        setState((s) => calculatePreview({
           ...s,
           city,
           origins: CURATED_PRESETS[city].slice(0, 2),
@@ -56,11 +58,11 @@ function App() {
           if (s.origins.length >= LIMITS.MAX_ORIGINS) return s;
           const found = CURATED_PRESETS[s.city].find((p) => p.id === presetId);
           if (!found || s.origins.some((o) => o.id === found.id)) return s;
-          return { ...s, origins: [...s.origins, found] };
+          return updateOrigins(s, [...s.origins, found]);
         }),
       onPasteMapsUrl: (rawUrl) => {
         const match = rawUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-        if (!match) {
+        if (!match || Math.abs(Number(match[1])) > 90 || Math.abs(Number(match[2])) > 180) {
           setState((s) => ({
             ...s,
             status: 'error',
@@ -73,17 +75,15 @@ function App() {
           return;
         }
         const point: OriginPoint = {
-          id: `url-${Date.now()}`,
+          id: crypto.randomUUID(),
           label: `Ghim bản đồ (${Number(match[1]).toFixed(3)}, ${Number(match[2]).toFixed(3)})`,
           lat: Number(match[1]),
           lng: Number(match[2]),
           source: 'maps_url',
         };
-        setState((s) => ({
-          ...s,
-          origins: s.origins.length < LIMITS.MAX_ORIGINS ? [...s.origins, point] : s.origins,
-          error: null,
-        }));
+        setState((s) => s.origins.length < LIMITS.MAX_ORIGINS
+          ? updateOrigins({ ...s, error: null }, [...s.origins, point])
+          : s);
       },
       onTypeAutocomplete: (query) =>
         setState((s) => {
@@ -100,32 +100,21 @@ function App() {
           };
         }),
       onSelectSuggestion: (origin) =>
-        setState((s) => ({
-          ...s,
-          autocompleteQuery: '',
-          autocompleteSuggestions: [],
-          origins:
-            s.origins.length < LIMITS.MAX_ORIGINS && !s.origins.some((o) => o.id === origin.id)
-              ? [...s.origins, origin]
-              : s.origins,
-        })),
+        setState((s) => {
+          const cleared = { ...s, autocompleteQuery: '', autocompleteSuggestions: [] };
+          return s.origins.length < LIMITS.MAX_ORIGINS && !s.origins.some((o) => o.id === origin.id)
+            ? updateOrigins(cleared, [...s.origins, origin])
+            : cleared;
+        }),
       onRemoveOrigin: (originId) =>
-        setState((s) => ({
-          ...s,
-          origins: s.origins.filter((o) => o.id !== originId),
-        })),
-      onSelectCategory: (selectedCategory) => setState((s) => ({ ...s, selectedCategory })),
-      onChangeCustomQuery: (customQuery) => setState((s) => ({ ...s, customQuery })),
-      onSearchMidpoint: () =>
-        setState((s) => ({
-          ...s,
-          status: 'success',
-          midpoint: MOCK_MIDPOINT_HCMC,
-          venues: MOCK_VENUES_HCMC,
-          selectedVenueId: MOCK_VENUES_HCMC[0].placeId,
-          zaloSummaryText: buildMockZaloSummary(MOCK_VENUES_HCMC, MOCK_MIDPOINT_HCMC.zoneLabel),
-          error: null,
-        })),
+        setState((s) => updateOrigins(s, s.origins.filter((o) => o.id !== originId))),
+      onSelectCategory: (selectedCategory) =>
+        setState((s) => calculatePreview({ ...s, selectedCategory })),
+      onChangeCustomQuery: (customQuery) =>
+        setState((s) => s.selectedCategory === 'custom' && s.midpoint
+          ? calculatePreview({ ...s, customQuery })
+          : { ...s, customQuery }),
+      onSearchMidpoint: () => setState(calculatePreview),
       onCheckExactEta: () =>
         setState((s) => ({
           ...s,
@@ -158,7 +147,7 @@ function App() {
     [state.zaloSummaryText],
   );
 
-  return <MidspotShell state={state} actions={actions} />;
+  return <MidspotShell state={state} actions={actions} previewEstimate />;
 }
 
 createRoot(document.getElementById('root')!).render(

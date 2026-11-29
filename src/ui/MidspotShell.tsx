@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   LIMITS, MIDSPOT_TEST_IDS as ids, type MidspotActions, type MidspotViewState,
 } from '../contracts/midspot';
+import { directDistanceKm } from '../mocks/calculatePreview';
 import { CURATED_PRESETS, PLACE_CATEGORIES } from '../mocks/midspotFixtures';
 import { Icon, type IconName } from './Icon';
 import { MapStage } from './MapStage';
@@ -12,7 +13,10 @@ import { VenueResults } from './VenueResults';
 export interface MidspotShellProps {
   state: MidspotViewState;
   actions: MidspotActions;
+  previewEstimate?: boolean;
 }
+
+const previewKm = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 
 const categoryIcons: Record<MidspotViewState['selectedCategory'], IconName> = {
   cafe: 'coffee', restaurant: 'food', tea_dessert: 'drink', bar: 'bar',
@@ -23,7 +27,7 @@ function isHttpUrl(value: string) {
   return /^https?:\/\/\S+$/i.test(value.trim());
 }
 
-export function MidspotShell({ state, actions }: MidspotShellProps) {
+export function MidspotShell({ state, actions, previewEstimate }: MidspotShellProps) {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
   const [showSchematic, setShowSchematic] = useState(false);
   const [vappPreview] = useState(() => {
@@ -51,26 +55,22 @@ export function MidspotShell({ state, actions }: MidspotShellProps) {
   const cityMap = `https://www.google.com/maps?${new URLSearchParams({ q: cityName, output: 'embed' })}`;
   // This opt-in preview only passes public sample points to the external iframe.
   const vappPointsArePublic = state.origins.every((origin) => origin.source === 'preset');
-  const viewSchematic = showSchematic || (vappPreview && !vappPointsArePublic);
+  const viewSchematic = showSchematic || vappPreview;
   const vappPoints = [...state.origins, ...(state.midpoint ? [state.midpoint] : [])];
   const vappEmbed = new URL('https://map.vapp.vn/');
   vappEmbed.searchParams.set('embed', '1');
   if (vappPoints.length) {
     vappEmbed.searchParams.set('markers', vappPoints.map(({ lng, lat }) => `${lng},${lat}`).join(';'));
   }
-  const vappMidpoint = state.midpoint && new URL('https://map.vapp.vn/');
-  if (vappMidpoint && state.midpoint) {
-    vappMidpoint.searchParams.set('embed', '1');
-    vappMidpoint.searchParams.set('marker', `${state.midpoint.lng},${state.midpoint.lat}`);
-    vappMidpoint.searchParams.set('label', 'Vùng hẹn gợi ý');
-    vappMidpoint.searchParams.set('zoom', '15');
-  }
-
-  const useGoogleMap = !vappPreview && !viewSchematic && !embedRequired && !googleFailed
+  const useGoogleMap = !viewSchematic && !embedRequired && !googleFailed
     && Boolean(googleMapsConfig) && state.origins.length > 0;
   const embedUrl = viewSchematic || useGoogleMap
     ? undefined
-    : vappPreview ? vappEmbed.href : state.midpoint?.embedSearchUrl ?? (recovering ? cityEmbed : cityMap);
+    : state.midpoint?.embedSearchUrl ?? (recovering ? cityEmbed : cityMap);
+  const previewCenter = previewEstimate && (state.status === 'success' || state.status === 'empty') ? state.midpoint : null;
+  const categoryLabel = state.selectedCategory === 'custom'
+    ? state.customQuery.trim() || 'Tuỳ chọn'
+    : PLACE_CATEGORIES.find((category) => category.id === state.selectedCategory)?.labelVi;
   const searchUrl = new URL(state.midpoint?.embedSearchUrl ?? cityEmbed);
   searchUrl.searchParams.delete('output');
 
@@ -223,7 +223,12 @@ export function MidspotShell({ state, actions }: MidspotShellProps) {
           </div>}
           {state.status === 'empty' && <div className="notice flow" role="status" data-testid={ids.emptyState}>
             <h2><Icon name="search" /> Chưa có địa điểm phù hợp</h2>
-            <p>Thử đổi loại địa điểm để tìm quanh {state.midpoint?.zoneLabel ?? 'vùng hẹn'}.</p>
+            {previewEstimate && state.midpoint ? (
+              <>
+                <p>Chưa có địa điểm mẫu cho bộ lọc này. Tâm điểm hẹn đã được cập nhật.</p>
+                <a className="button" href={searchUrl.href} target="_blank" rel="noreferrer">Tìm quanh tâm trên Google Maps</a>
+              </>
+            ) : <p>Thử đổi loại địa điểm để tìm quanh {state.midpoint?.zoneLabel ?? 'vùng hẹn'}.</p>}
           </div>}
           {state.status === 'error' && state.error && <div className="notice notice-error flow" data-testid={ids.errorState}>
             <h2><Icon name="alert" /> Chưa tìm được điểm hẹn</h2>
@@ -234,12 +239,30 @@ export function MidspotShell({ state, actions }: MidspotShellProps) {
           </div>}
           {state.status === 'quota_fallback' && <div className="notice notice-quota flow" data-testid={ids.quotaFallbackBanner}>
             <h2><Icon name="clock" /> Đã hết lượt tìm miễn phí hôm nay</h2>
-            <p>{viewSchematic ? 'Đang xem sơ đồ Midspot.' : vappPreview ? 'Đang xem bản đồ Vapp.' : 'Midspot đã chuyển sang Google Maps Embed ($0).'}</p>
+            <p>{viewSchematic ? 'Đang xem sơ đồ Midspot.' : 'Midspot đã chuyển sang Google Maps Embed ($0).'}</p>
             <div className="notice-actions">
               <a className="button" href={searchUrl.href} target="_blank" rel="noreferrer">Mở Google Maps <Icon name="external" /></a>
               <button className="button" type="button" onClick={(event) => openKeyDialog(event.currentTarget)}>Dùng key riêng</button>
             </div>
           </div>}
+          {previewCenter && (
+            <section className="notice flow" aria-label="Tâm điểm hẹn ước tính">
+              <p role="status"><strong>{state.origins.length} mốc · {categoryLabel}</strong>
+                <br /><span className="num">Tâm {previewCenter.lat.toFixed(5)}, {previewCenter.lng.toFixed(5)}</span>
+              </p>
+              <details>
+                <summary>Khoảng cách đường chim bay đến tâm</summary>
+                <ol className="preview-distances">
+                  {state.origins.map((origin, index) => (
+                    <li key={origin.id}><span>{index + 1}. {origin.label}</span>
+                      <span className="num">{previewKm.format(directDistanceKm(origin, previewCenter))} km</span>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+              {state.venues.length > 0 && <p className="muted">Danh sách quán là dữ liệu mẫu. Km và phút trong thẻ là ước tính, chưa đo theo đường đi.</p>}
+            </section>
+          )}
           {(!useGoogleMap || !meetingRoutesEnabled) && state.midpoint && state.origins.length >= LIMITS.MIN_ORIGINS && (
             <MeetingRouteLinks origins={state.origins} midpoint={state.midpoint} />
           )}
@@ -251,13 +274,9 @@ export function MidspotShell({ state, actions }: MidspotShellProps) {
         <div className="map-toolbar">
           {vappPreview ? (
             <>
-              <p className="map-toolbar-status" role="status">
-                {vappPointsArePublic
-                  ? `Vapp thử nghiệm · ${state.origins.length} mốc${state.midpoint ? ' và 1 vùng hẹn' : ''}`
-                  : 'Đang dùng sơ đồ để giữ tọa độ tự nhập trên thiết bị.'}
-              </p>
-              {!viewSchematic && vappMidpoint && (
-                <a className="button button-quiet" href={vappMidpoint.href} target="_blank" rel="noreferrer">Xem riêng vùng hẹn</a>
+              <p className="map-toolbar-status" role="status">Sơ đồ Midspot · {state.origins.length} mốc</p>
+              {vappPointsArePublic && vappPoints.length > 0 && (
+                <a className="button button-quiet" href={vappEmbed.href} target="_blank" rel="noreferrer">Mở Vapp</a>
               )}
             </>
           ) : !showSchematic && (googleFailed || (!googleMapsConfig && state.origins.length > 0)) && (
@@ -265,14 +284,14 @@ export function MidspotShell({ state, actions }: MidspotShellProps) {
               {googleFailed ? 'Bản đồ tương tác chưa tải được. Xem ghim bằng sơ đồ Midspot.' : 'Có thể xem các ghim trong sơ đồ Midspot.'}
             </p>
           )}
-          {(!vappPreview || vappPointsArePublic) && (
+          {!vappPreview && (
             <button type="button" className="button button-quiet" aria-controls="midspot-map-canvas"
               onClick={() => setShowSchematic(!showSchematic)}>
-              {showSchematic ? (vappPreview ? 'Xem Vapp' : 'Xem Google Maps') : 'Xem sơ đồ Midspot'}
+              {showSchematic ? 'Xem Google Maps' : 'Xem sơ đồ Midspot'}
             </button>
           )}
         </div>
-        <MapStage state={state} embedUrl={embedUrl} embedTitle={vappPreview ? 'Bản đồ Vapp' : 'Google Maps Embed'} useGoogleMap={useGoogleMap}
+        <MapStage state={state} embedUrl={embedUrl} embedTitle="Google Maps Embed" useGoogleMap={useGoogleMap}
           keepGoogleMap={!googleFailed && (startedGoogleMap || useGoogleMap)}
           onGoogleFailure={() => setGoogleFailed(true)} onSelectVenue={actions.onSelectVenue} />
       </div>

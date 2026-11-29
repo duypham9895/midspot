@@ -334,6 +334,9 @@ small { font-size: var(--text-sm); }
 .meeting-route-index { color: var(--accent); font-weight: 700; }
 .meeting-links summary, .meeting-links a { display: list-item; min-block-size: 44px; padding-block: 9px; color: var(--accent); cursor: pointer; }
 .meeting-links a { display: block; border-block-start: 1px solid var(--rule); }
+.preview-distances { margin-block-start: 8px; }
+.preview-distances li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding-block: 5px; border-block-start: 1px solid var(--rule); }
+.notice summary { min-block-size: 44px; padding-block: 8px; cursor: pointer; }
 .map-stage {
   position: relative;
   isolation: isolate;
