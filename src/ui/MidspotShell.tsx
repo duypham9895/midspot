@@ -7,7 +7,7 @@ import { CURATED_PRESETS, PLACE_CATEGORIES } from '../mocks/midspotFixtures';
 import { Icon, type IconName } from './Icon';
 import { MapStage } from './MapStage';
 import { googleMapsConfig, meetingRoutesEnabled } from './googleMaps';
-import { MeetingRouteLinks } from './MeetingRoutes';
+import { VietmapMeetingRoutes } from './VietmapMeetingRoutes';
 import { VenueResults } from './VenueResults';
 
 export interface MidspotShellProps {
@@ -264,7 +264,9 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
             </section>
           )}
           {(!useGoogleMap || !meetingRoutesEnabled) && state.midpoint && state.origins.length >= LIMITS.MIN_ORIGINS && (
-            <MeetingRouteLinks origins={state.origins} midpoint={state.midpoint} />
+            <VietmapMeetingRoutes
+              key={JSON.stringify([state.midpoint.lat, state.midpoint.lng, state.origins.map(({ id, lat, lng }) => [id, lat, lng])])}
+              origins={state.origins} midpoint={state.midpoint} />
           )}
           <VenueResults state={state} actions={actions} />
         </div>

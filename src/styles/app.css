@@ -313,6 +313,7 @@ small { font-size: var(--text-sm); }
   color: var(--fg-primary);
   font-size: var(--text-sm);
 }
+.vietmap-routes .meeting-routes { max-block-size: none; padding: 0; }
 .meeting-routes-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
 .meeting-route-summary { border-block-start: 1px solid var(--rule); margin-block-start: 8px; padding-block: 6px; }
 .meeting-route-row {
