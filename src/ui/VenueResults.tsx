@@ -84,17 +84,20 @@ export function VenueResults({ state, actions }: { state: MidspotViewState; acti
                 </p>
               )}
               <p className="fairness num">Xa nhất {venue.maxMinutes} phút <span aria-hidden="true">·</span> Chênh {venue.spreadMinutes} phút</p>
-              <ul className="eta-list" data-testid={ids.etaBreakdown} aria-label="Thời gian và khoảng cách từng mốc">
-                {venue.etas.map((eta) => (
-                  <li key={eta.originId} data-longest={eta.durationMinutes === longest}>
-                    <span>{eta.originLabel}{eta.durationMinutes === longest && <small>Xa nhất</small>}</span>
-                    <span className="num eta-value">{number.format(eta.durationMinutes)} phút · {number.format(eta.distanceKm)} km</span>
-                    <span className="eta-track" aria-hidden="true">
-                      <span style={{ inlineSize: `${(eta.durationMinutes / etaScale) * 100}%` }} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <details className="venue-eta" open={selected}>
+                <summary>Thời gian từng mốc</summary>
+                <ul className="eta-list" data-testid={ids.etaBreakdown} aria-label="Thời gian và khoảng cách từng mốc">
+                  {venue.etas.map((eta) => (
+                    <li key={eta.originId} data-longest={eta.durationMinutes === longest}>
+                      <span>{eta.originLabel}{eta.durationMinutes === longest && <small>Xa nhất</small>}</span>
+                      <span className="num eta-value">{number.format(eta.durationMinutes)} phút · {number.format(eta.distanceKm)} km</span>
+                      <span className="eta-track" aria-hidden="true">
+                        <span style={{ inlineSize: `${(eta.durationMinutes / etaScale) * 100}%` }} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
               <div className="venue-links">
                 <a className="button button-accent" href={venue.directionsUrl} target="_blank" rel="noreferrer"
                   data-testid={ids.openGmapsBtn} onClick={() => actions.onOpenGoogleMaps(venue, 'directions', index + 1)}>
