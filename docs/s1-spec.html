@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>midspot — S1 Spec</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;650;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div id="bar"></div>
+
+<nav><div class="in">
+  <span class="slug">mid<i>spot</i></span>
+  <a href="index.html">Tổng quan S0</a>
+  <a href="s1-spec.html">S1 Spec</a>
+  <button id="t" type="button">sáng</button>
+</div></nav>
+
+<main>
+<section data-decision="A">
+  <div class="meta r"><span class="words">—</span><span>S1 · 2026-11-29 · Quyết định A</span></div>
+  <h1 class="r">Thuần Google Maps ở $0/tháng,<br>khoá FieldMask và sẵn sàng cho Codex.</h1>
+
+  <div class="tldr r">
+    <p><strong>Quyết định A đã khoá:</strong> Dùng thuần Google Maps (không trộn OSM) và giữ hoá đơn $0/tháng bằng 3 lớp: Layer 0 không API (mốc công cộng + Maps Embed vô hạn), Layer 1 khoá FieldMask Pro + hard QPD dưới trần free, Layer 2 Cloudflare Worker + Turnstile + BYOK.</p>
+  </div>
+</section>
+
+<section>
+  <h2 class="r">Kiểm soát SKU &amp; Trần QPD cứng ($0.00/tháng)</h2>
+  <div class="tw r">
+    <table>
+      <thead><tr><th>Dịch vụ Google Maps</th><th>Free/tháng</th><th>Trần QPD</th><th>Khi chạm trần</th></tr></thead>
+      <tbody>
+        <tr><td>Maps Embed &amp; Directions URL</td><td>Vô hạn</td><td>Không giới hạn</td><td>Làm lớp fallback mặc định</td></tr>
+        <tr><td>Dynamic Maps JS</td><td>10.000</td><td>&le; 300/ngày</td><td>Đổi iframe Maps Embed ($0)</td></tr>
+        <tr><td>Places Autocomplete (session)</td><td>10.000</td><td>&le; 300/ngày</td><td>Dùng 80 mốc sẵn + dán URL</td></tr>
+        <tr><td>Places Search <strong>Pro only</strong></td><td>5.000</td><td>&le; 150/ngày</td><td>Mở Google Maps Search quanh tâm</td></tr>
+        <tr><td>Route Matrix Essentials (click)</td><td>10.000 el.</td><td>&le; 300 el./ngày</td><td>Xếp theo khoảng cách + phạt cầu</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="k c r"><p><strong>Phát hiện T3 trước khi code:</strong> <code>googleMapsUri</code> nằm ở bậc Pro, còn <code>rating</code> và <code>openingHours</code> là Enterprise ($35–$40+/1k). Vì vậy UI mặc định ẩn số sao/giờ mở cửa, dẫn 1 chạm sang Google Maps (chỉ mở Enterprise khi user nhập BYOK).</p></div>
+</section>
+
+<section>
+  <h2 class="r">Ba cổng cứng S1 &amp; Hợp đồng Codex</h2>
+  <div class="g two r">
+    <div class="k b">
+      <h3>Sẵn sàng bàn giao S2</h3>
+      <p>Đã chốt PRD, 16 tiêu chí ACCEPTANCE, SUCCESS-CRITERIA (&ge; 40% chốt kèo, $0 bill), TRACKING-PLAN (<code>POST /v1/pulse</code> không cookie/PII), và LEGAL-REVIEW Mức 0. Hợp đồng TypeScript nằm tại <code>src/contracts/midspot.ts</code>.</p>
+    </div>
+    <div class="k a">
+      <h3>Chưa xác minh &amp; Cổng Duy giữ</h3>
+      <p>Chưa test <code>Maps Embed</code> trên WebView Zalo 320px và cần kiểm tra SKU thực tế của <code>FieldMask</code> trên key sandbox trước S5 (GCP đòi gắn Billing account mới bật được key, dù đặt QPD = $0).</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>midspot · con trỏ ở <code>01-spec</code> — chưa duyệt.</p>
+  <div class="v"><strong>Same vendor, same priors — no external verifier ran.</strong></div>
+</footer>
+<script src="assets/doc.js"></script>
+</body>
+</html>

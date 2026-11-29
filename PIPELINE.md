@@ -1,6 +1,6 @@
 ---
 slug: midspot
-pointer: 01-spec
+pointer: 02-design
 created: 2026-11-29
 ---
 
@@ -11,8 +11,8 @@ created: 2026-11-29
 | # | Stage | Trạng thái | Artifact | Duyệt ngày |
 |---|---|---|---|---|
 | S0 | Discovery | pass | `gates/00-discovery/PRODUCT-BRIEF.md` · `LEGAL-SCREEN.md` | 2026-11-29 |
-| S1 | PRD | in-progress | `gates/01-spec/PRD.md` · `ACCEPTANCE.md` · `SUCCESS-CRITERIA.md` · `TRACKING-PLAN.md` · `LEGAL-REVIEW.md` | |
-| S2 | Design | pending | `gates/02-design/` — direction · tokens · mockup · a11y · ui-states · microcopy | |
+| S1 | PRD | pass | `gates/01-spec/PRD.md` · `ACCEPTANCE.md` · `SUCCESS-CRITERIA.md` · `TRACKING-PLAN.md` · `LEGAL-REVIEW.md` | 2026-11-29 |
+| S2 | Design | in-progress | `gates/02-design/` — direction · tokens · mockup · a11y · ui-states · microcopy | |
 | S3 | Build | pending | `gates/03-build/SLICE-LOG.md` + commit `feat:` + `licences.json` | |
 | S4 | QA | pending | `gates/04-qa/VERIFICATION.md` · `REVIEW.md` · `EVENT-VERIFICATION.md` | |
 | S5 | Launch | pending | `gates/05-launch/LAUNCH-READINESS.md` · `POSITIONING.md` · đường gỡ | |
@@ -33,3 +33,5 @@ Bảng định tuyến đầy đủ — phòng ban nào vào, gọi lệnh gì: 
 | 2026-11-29 | INIT | Khởi tạo repo public duypham9895/midspot từ templates/app |
 | 2026-11-29 | DECISION | Duy chốt dùng Codex cho UI/UX web (S2/S3); Gemini soạn prompt chi tiết khi tới S2 và chuẩn bị hợp đồng tiếp quản tại docs/CODEX-UI-HANDOFF.md |
 | 2026-11-29 | APPROVE 00-discovery | Duy duyệt S0 Discovery (/vibe-approve midspot 00-discovery), đẩy con trỏ sang 01-spec |
+| 2026-11-29 | Quyết định A | Duy chọn Phương án B: thuần Google Maps nhưng $0/tháng (khóa FieldMask Pro, hard QPD dưới trần free, fallback Maps Embed không giới hạn, tuỳ chọn BYOK) |
+| 2026-11-29 | APPROVE 01-spec | Duy duyệt S1 Spec (/vibe-approve midspot 01-spec), đẩy con trỏ sang 02-design (Codex phụ trách UI/UX theo docs/CODEX-UI-HANDOFF.md) |
