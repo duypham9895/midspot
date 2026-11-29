@@ -63,3 +63,33 @@
   --rule-2: #314149;
   --rule-ui: #64747a;
 }
+
+:root {
+  --map-land: #e9eee5;
+  --map-park: #d4e3cd;
+  --map-grain: #a5b6a3;
+  --map-local: #f7f8f1;
+  --map-road: #fffdf6;
+  --map-road-edge: #d2d9ca;
+  --map-water: #afcfd4;
+  --map-bank: #a3c5ca;
+  --map-water-text: #345964;
+  --map-pin: #25454b;
+  --map-pin-fg: #ffffff;
+  --map-zone: #c3dfd4;
+}
+
+:root[data-theme="dark"] {
+  --map-land: #233135;
+  --map-park: #304538;
+  --map-grain: #516769;
+  --map-local: #354749;
+  --map-road: #46585b;
+  --map-road-edge: #1b262a;
+  --map-water: #2b4b54;
+  --map-bank: #335961;
+  --map-water-text: #c5dfe3;
+  --map-pin: #cde1e4;
+  --map-pin-fg: #14282d;
+  --map-zone: #315c53;
+}
