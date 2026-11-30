@@ -1,6 +1,6 @@
 ---
 slug: midspot
-pointer: 02-design
+pointer: 03-build
 created: 2026-11-29
 ---
 
@@ -12,8 +12,8 @@ created: 2026-11-29
 |---|---|---|---|---|
 | S0 | Discovery | pass | `gates/00-discovery/PRODUCT-BRIEF.md` · `LEGAL-SCREEN.md` | 2026-11-29 |
 | S1 | PRD | pass | `gates/01-spec/PRD.md` · `ACCEPTANCE.md` · `SUCCESS-CRITERIA.md` · `TRACKING-PLAN.md` · `LEGAL-REVIEW.md` | 2026-11-29 |
-| S2 | Design | in-progress | `gates/02-design/` — direction · tokens · mockup · a11y · ui-states · microcopy | |
-| S3 | Build | pending | `gates/03-build/SLICE-LOG.md` + commit `feat:` + `licences.json` | |
+| S2 | Design | pass | `gates/02-design/` — direction · tokens · mockup · a11y · ui-states · microcopy | 2026-11-30 |
+| S3 | Build | in-progress | `gates/03-build/SLICE-LOG.md` + commit `feat:` + `licences.json` | |
 | S4 | QA | pending | `gates/04-qa/VERIFICATION.md` · `REVIEW.md` · `EVENT-VERIFICATION.md` | |
 | S5 | Launch | pending | `gates/05-launch/LAUNCH-READINESS.md` · `POSITIONING.md` · đường gỡ | |
 | S6 | Iterate | pending | `gates/06-iterate/TRIAGE.md` · `READOUT.md` | |
@@ -36,3 +36,4 @@ Bảng định tuyến đầy đủ — phòng ban nào vào, gọi lệnh gì: 
 | 2026-11-29 | Quyết định A | Duy chọn Phương án B: thuần Google Maps nhưng $0/tháng (khóa FieldMask Pro, hard QPD dưới trần free, fallback Maps Embed không giới hạn, tuỳ chọn BYOK) |
 | 2026-11-29 | APPROVE 01-spec | Duy duyệt S1 Spec (/vibe-approve midspot 01-spec), đẩy con trỏ sang 02-design (Codex phụ trách UI/UX theo docs/CODEX-UI-HANDOFF.md) |
 | 2026-11-30 | Cập nhật Quyết định A | Duy chọn Option A (Quyết định 1/2): bỏ hẳn tính năng BYOK khỏi UI, hợp đồng TypeScript và spec S1; khi hết lượt miễn phí chỉ chuyển sang Google Maps Embed ($0) |
+| 2026-11-30 | APPROVE 02-design | Duy duyệt S2 Design (/vibe-approve midspot 02-design), đẩy con trỏ sang 03-build (Phương án A + bỏ BYOK) |
