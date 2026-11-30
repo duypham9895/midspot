@@ -90,15 +90,15 @@ test('Outbound Google Maps links resolve real addresses for mocks and preserve r
   assert.equal((fixturesSrc.match(/buildPlaceMapsUrl\(/g) ?? []).length, 3, 'All 3 mock venues must use buildPlaceMapsUrl');
   assert.equal((fixturesSrc.match(/buildDirectionsMapsUrl\(/g) ?? []).length, 3, 'All 3 mock venues must use buildDirectionsMapsUrl');
 
-  for (const [idx, addr] of [
-    '42 Phạm Ngọc Thạch, P. Võ Thị Sáu, Q.3',
-    '145 Điện Biên Phủ, Đa Kao, Q.1',
-    '28 Tú Xương, Võ Thị Sáu, Q.3',
+  for (const [idx, venue] of [
+    { name: 'Okkio', shortAddress: '41/1 Phạm Ngọc Thạch, Q.3' },
+    { name: 'The Workshop Coffee', shortAddress: '27 Ngô Đức Kế, Bến Nghé, Q.1' },
+    { name: 'Sori Cafe & More', shortAddress: '20 Tú Xương, Võ Thị Sáu, Q.3' },
   ].entries()) {
     const mockVenue = {
       placeId: `mock-place-0${idx + 1}`,
-      name: 'Mock Venue',
-      shortAddress: addr,
+      name: venue.name,
+      shortAddress: venue.shortAddress,
       lat: 10.78,
       lng: 106.69,
       googleMapsUri: '',
@@ -106,9 +106,11 @@ test('Outbound Google Maps links resolve real addresses for mocks and preserve r
     const placeUrl = buildPlaceMapsUrl(mockVenue, 'hcmc');
     const dirUrl = buildDirectionsMapsUrl(mockVenue, 'hcmc');
     assert.ok(placeUrl.startsWith('https://www.google.com/maps/search/?api=1&'), placeUrl);
-    assert.ok(placeUrl.includes(encodeURIComponent(addr).replace(/%20/g, '+')), placeUrl);
+    assert.ok(placeUrl.includes(encodeURIComponent(venue.name).replace(/%20/g, '+')), placeUrl);
+    assert.ok(placeUrl.includes(encodeURIComponent(venue.shortAddress).replace(/%20/g, '+')), placeUrl);
     assert.ok(!dirUrl.includes('destination_place_id='), dirUrl);
     assert.ok(dirUrl.startsWith('https://www.google.com/maps/dir/?api=1&'), dirUrl);
+    assert.ok(dirUrl.includes(encodeURIComponent(venue.name).replace(/%20/g, '+')), dirUrl);
   }
 
   const realVenue = {

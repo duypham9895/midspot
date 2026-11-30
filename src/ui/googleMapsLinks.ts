@@ -16,17 +16,17 @@ export function isValidOfficialMapsUri(uri: string | undefined): boolean {
   return !FAKE_CID_RE.test(trimmed);
 }
 
-/** Formats a clean street address query for the selected city, falling back to lat,lng. */
-export function buildAddressQuery(
-  venue: Pick<VenueCandidate, 'lat' | 'lng' | 'shortAddress'>,
+/** Formats a clean place query (`name, shortAddress, city`) for Google Maps, falling back to lat,lng. */
+export function buildPlaceQuery(
+  venue: Pick<VenueCandidate, 'lat' | 'lng' | 'name' | 'shortAddress'>,
   city: CityId,
 ): string {
   const cityLabel = city === 'hcmc' ? 'TP.HCM' : 'Hà Nội';
-  const addr = venue.shortAddress.trim();
-  return addr ? `${addr}, ${cityLabel}` : `${venue.lat},${venue.lng}`;
+  const parts = [venue.name.trim(), venue.shortAddress.trim()].filter(Boolean);
+  return parts.length > 0 ? `${parts.join(', ')}, ${cityLabel}` : `${venue.lat},${venue.lng}`;
 }
 
-/** Builds an accurate outbound Google Maps place link for real Places Pro results or mock addresses. */
+/** Builds an accurate outbound Google Maps place link for real Places Pro results or verified mock venues. */
 export function buildPlaceMapsUrl(
   venue: Pick<VenueCandidate, 'lat' | 'lng' | 'placeId' | 'name' | 'shortAddress' | 'googleMapsUri'>,
   city: CityId,
@@ -34,19 +34,16 @@ export function buildPlaceMapsUrl(
   if (isValidOfficialMapsUri(venue.googleMapsUri)) {
     return venue.googleMapsUri.trim();
   }
-  const params = new URLSearchParams({ api: '1' });
+  const params = new URLSearchParams({ api: '1', query: buildPlaceQuery(venue, city) });
   if (isRealGooglePlaceId(venue.placeId)) {
-    params.set('query', `${venue.name}, ${venue.shortAddress}`);
     params.set('query_place_id', venue.placeId.trim());
-  } else {
-    params.set('query', buildAddressQuery(venue, city));
   }
   return `https://www.google.com/maps/search/?${params.toString()}`;
 }
 
 /** Builds an accurate outbound Google Maps driving-directions link without synthetic place IDs. */
 export function buildDirectionsMapsUrl(
-  venue: Pick<VenueCandidate, 'lat' | 'lng' | 'placeId' | 'shortAddress'>,
+  venue: Pick<VenueCandidate, 'lat' | 'lng' | 'placeId' | 'name' | 'shortAddress'>,
   city: CityId,
 ): string {
   const params = new URLSearchParams({ api: '1' });
@@ -54,7 +51,7 @@ export function buildDirectionsMapsUrl(
     params.set('destination', `${venue.lat},${venue.lng}`);
     params.set('destination_place_id', venue.placeId.trim());
   } else {
-    params.set('destination', buildAddressQuery(venue, city));
+    params.set('destination', buildPlaceQuery(venue, city));
   }
   params.set('travelmode', 'driving');
   return `https://www.google.com/maps/dir/?${params.toString()}`;
