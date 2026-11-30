@@ -15,7 +15,7 @@ interface MapPin {
   coordinates: [number, number];
   label: string;
   description: string;
-  kind: 'origin' | 'midpoint' | 'venue';
+  kind: 'origin' | 'venue';
   venueId?: string;
 }
 
@@ -73,7 +73,7 @@ export function VietmapMap({ state, onFailure, onSelectVenue }: {
     };
   }, []);
 
-  const { city, origins, midpoint, venues, selectedVenueId } = state;
+  const { city, origins, venues, selectedVenueId } = state;
 
   useEffect(() => {
     if (!runtime) return;
@@ -84,13 +84,6 @@ export function VietmapMap({ state, onFailure, onSelectVenue }: {
       description: `Mốc ${index + 1}: ${label}`,
       kind: 'origin',
     }));
-    if (midpoint) points.push({
-      coordinates: [midpoint.lng, midpoint.lat],
-      label: '',
-      description: `Tâm điểm hẹn: ${midpoint.zoneLabel}`,
-      kind: 'midpoint',
-    });
-
     venues.slice(0, LIMITS.MAX_VENUES_PER_SEARCH).forEach((venue, index) => points.push({
       coordinates: [venue.lng, venue.lat],
       label: `Q${index + 1}`,
@@ -121,7 +114,7 @@ export function VietmapMap({ state, onFailure, onSelectVenue }: {
       }
       element.title = point.description;
       element.setAttribute('aria-label', point.description);
-      const marker = new sdk.Marker({ element, anchor: point.kind === 'midpoint' ? 'bottom' : 'center' })
+      const marker = new sdk.Marker({ element, anchor: 'center' })
         .setLngLat(point.coordinates).addTo(map);
       return { marker, element, point };
     });
@@ -169,7 +162,7 @@ export function VietmapMap({ state, onFailure, onSelectVenue }: {
       map.off('moveend', separateVenues);
       markers.forEach(({ marker }) => marker.remove());
     };
-  }, [city, runtime, midpoint, origins, venues]);
+  }, [city, runtime, origins, venues]);
 
   useEffect(() => {
     venuePins.current.forEach((button, id) => {
@@ -177,7 +170,7 @@ export function VietmapMap({ state, onFailure, onSelectVenue }: {
       button.setAttribute('aria-pressed', String(selected));
       button.classList.toggle('is-selected', selected);
     });
-  }, [city, runtime, midpoint, origins, venues, selectedVenueId]);
+  }, [city, runtime, origins, venues, selectedVenueId]);
 
   return (
     <>

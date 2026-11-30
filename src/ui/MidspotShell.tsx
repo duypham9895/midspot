@@ -271,7 +271,6 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
             <ul className="vietmap-pin-legend" aria-label="Chú giải ghim">
               <li><span className="legend-origin num" aria-hidden="true">1</span> Mốc xuất phát</li>
               {state.venues.length > 0 && <li><span className="legend-venue" aria-hidden="true">Q1</span> Quán gợi ý</li>}
-              {state.midpoint && <li><span className="legend-midpoint" aria-hidden="true" /> Tâm điểm hẹn</li>}
             </ul>
           )}
         </div>

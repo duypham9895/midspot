@@ -296,8 +296,7 @@ small { font-size: var(--text-sm); }
 .google-pin--origin { background: var(--map-pin); color: var(--map-pin-fg); border-color: var(--bg-surface); }
 .google-pin--venue { min-inline-size: 44px; min-block-size: 44px; }
 .google-pin--venue.is-selected { background: var(--accent-strong); color: var(--accent-fg); outline: 2px solid var(--bg-surface); }
-.vietmap-map-canvas .google-pin--origin, .vietmap-map-canvas .google-pin--midpoint { pointer-events: none; }
-.vietmap-map-canvas .google-pin--midpoint { min-inline-size: 18px; min-block-size: 18px; padding: 0; }
+.vietmap-map-canvas .google-pin--origin { pointer-events: none; }
 .vietmap-venue-pin { color: #174996; border: 0; padding: 0; background: transparent; }
 .vietmap-venue-pin[data-offset="true"]::after {
   content: '';
@@ -328,7 +327,6 @@ small { font-size: var(--text-sm); }
 .vietmap-pin-legend li span { display: grid; place-items: center; min-inline-size: 22px; block-size: 22px; font-size: .75rem; font-weight: 700; }
 .legend-origin { background: var(--map-pin); color: var(--map-pin-fg); border-radius: 50%; }
 .legend-venue { background: #eaf2ff; color: #174996; border: 1px solid #174996; border-radius: 4px; }
-.legend-midpoint { background: #943610; border-radius: 6px; }
 .vietmap-venue-pin:focus-visible { outline: 2px solid var(--accent); z-index: 3; }
 .google-pin--origin.is-selected { outline: 3px solid #1c70bf; }
 .google-pin--midpoint {
