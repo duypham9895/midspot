@@ -296,6 +296,32 @@ small { font-size: var(--text-sm); }
 .google-pin--origin { background: var(--map-pin); color: var(--map-pin-fg); border-color: var(--bg-surface); }
 .google-pin--venue { min-inline-size: 44px; min-block-size: 44px; }
 .google-pin--venue.is-selected { background: var(--accent-strong); color: var(--accent-fg); outline: 2px solid var(--bg-surface); }
+.vietmap-map-canvas .google-pin--origin, .vietmap-map-canvas .google-pin--midpoint { pointer-events: none; }
+.vietmap-venue-pin { border: 0; padding: 0; background: transparent; }
+.vietmap-venue-pin[data-offset="true"]::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  inline-size: 6px;
+  block-size: 6px;
+  background: var(--accent);
+  border: 1px solid var(--bg-surface);
+  border-radius: 50%;
+  transform: translate(calc(-50% + var(--pin-anchor-x)), calc(-50% + var(--pin-anchor-y)));
+  pointer-events: none;
+}
+.vietmap-venue-pin span {
+  display: grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--bg-surface);
+}
+.vietmap-venue-pin.is-selected { background: transparent; outline: none; z-index: 2; }
+.vietmap-venue-pin.is-selected span { background: var(--accent-strong); color: var(--accent-fg); }
+.vietmap-venue-pin:focus-visible { outline: 2px solid var(--accent); z-index: 3; }
 .google-pin--origin.is-selected { outline: 3px solid #1c70bf; }
 .google-pin--midpoint {
   min-block-size: 38px;

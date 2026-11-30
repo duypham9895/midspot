@@ -23,7 +23,7 @@ export function MapStage({
           <GoogleMap state={state} onFailure={onGoogleFailure} onSelectVenue={onSelectVenue} />
         </div>
       )}
-      {useVietmap && <VietmapMap state={state} onFailure={onVietmapFailure} />}
+      {useVietmap && <VietmapMap state={state} onFailure={onVietmapFailure} onSelectVenue={onSelectVenue} />}
       {!useVietmap && !useGoogleMap && (
         <iframe title="Google Maps Embed" src={embedUrl} referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
       )}

@@ -6,6 +6,9 @@ export interface VietmapInstance {
   addControl(control: unknown, position: 'top-right'): void;
   fitBounds(bounds: Bounds, options: { padding: number; maxZoom: number; duration: number }): void;
   jumpTo(options: { center: Coordinates; zoom: number }): void;
+  project(point: Coordinates): { x: number; y: number };
+  on(event: 'moveend', handler: () => void): void;
+  off(event: 'moveend', handler: () => void): void;
   on(event: 'error', handler: (event: { error: Error & { status?: number } }) => void): void;
   once(event: 'load', handler: () => void): void;
   remove(): void;
@@ -15,6 +18,7 @@ export interface VietmapInstance {
 interface Marker {
   addTo(map: VietmapInstance): Marker;
   setLngLat(point: Coordinates): Marker;
+  setOffset(offset: Coordinates): Marker;
   remove(): void;
 }
 
@@ -27,7 +31,7 @@ export interface VietmapSdk {
     maxZoom: number;
     attributionControl: { compact: boolean };
   }) => VietmapInstance;
-  Marker: new (options: { element: HTMLElement }) => Marker;
+  Marker: new (options: { element: HTMLElement; anchor: 'center' | 'bottom' }) => Marker;
   NavigationControl: new () => unknown;
   LngLatBounds: new () => Bounds;
 }
