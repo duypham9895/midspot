@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>midspot — S2 Design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;650;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div id="bar"></div>
+
+<nav><div class="in">
+  <span class="slug">mid<i>spot</i></span>
+  <a href="index.html">Tổng quan S0</a>
+  <a href="s1-spec.html">S1 Spec</a>
+  <a href="s2-design.html">S2 Design</a>
+  <button id="t" type="button">sáng</button>
+</div></nav>
+
+<main>
+<section>
+  <div class="meta r"><span class="words">—</span><span>S2 · 2026-11-30 · Phương án A</span></div>
+  <h1 class="r">Bản đồ tràn màn hình, sheet nổi gọn<br>và sạch hoàn toàn BYOK.</h1>
+
+  <div class="tldr r">
+    <p><strong>Đã chốt tại S2:</strong> Duy duyệt <strong>Phương án A</strong> (bản đồ tràn từ <code>y = 0</code> + sheet nổi <code>384px</code> trên desktop, bottom sheet trên mobile) và <strong>bỏ hẳn BYOK</strong>. Giao diện thật hoàn tất định tuyến VIETMAP theo quán chọn và sửa link Google Maps mở đúng 3 quán thật.</p>
+  </div>
+</section>
+
+<section>
+  <h2 class="r">Những gì đã hoàn thiện ở S2</h2>
+  <div class="g two r">
+    <div class="k b">
+      <h3>Giao diện &amp; Khử mùi AI</h3>
+      <p>Gỡ nút/dialog BYOK, bỏ thanh masthead SaaS, bỏ toolbar phụ và thẻ lồng thẻ; danh sách quán phân cách hairline, giữ một dòng công bằng <code>Xa nhất X phút · chênh Y phút</code>. Xem bản mẫu gốc tại <a href="mockup-option-a.html">mockup-option-a.html</a>.</p>
+    </div>
+    <div class="k">
+      <h3>Bản đồ VIETMAP &amp; Google Maps</h3>
+      <p>Bấm ghim hoặc thẻ quán vẽ tuyến từ mọi mốc kèm pill <code>km · phút</code> chống đè, bù padding trái <code>424px</code> trên desktop. Helper <code>googleMapsLinks.ts</code> mở đúng trang <strong>Okkio</strong>, <strong>The Workshop Coffee</strong>, <strong>Sori Cafe &amp; More</strong>.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2 class="r">Kết quả kiểm định &amp; Phần chuyển S3/S4</h2>
+  <div class="g two r">
+    <div class="k b">
+      <h3>Đã kiểm chứng tự động</h3>
+      <p><code>npm run typecheck</code>, <code>npm test</code> (5/5), <code>npm run build</code>, <code>vibe-check.sh</code> (0 lỗi) và <code>check-anti-ai-ui.py</code> (0 vi phạm) đều đạt. Playwright 8 khung nhìn (<code>320</code>–<code>1440px</code>, Light/Dark) đạt <code>0px</code> tràn ngang, <code>0</code> chồng lấn, nút <code>Tìm điểm hẹn</code> nằm trọn màn đầu <code>390×844</code>.</p>
+    </div>
+    <div class="k a">
+      <h3>Chưa xác minh được</h3>
+      <p>Chưa kiểm WebView Zalo <code>320px</code> thực tế và chưa gắn Google Places Pro / Route Matrix API thật (triển khai ở S3 Build và kiểm ở S4 QA). Chi tiết hợp đồng nằm tại <code>gates/02-design/DESIGN-SPEC.md</code>.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>midspot · đã duyệt 2026-11-30 · con trỏ ở <code>03-build</code>.</p>
+  <div class="v"><strong>Same vendor, same priors — no external verifier ran.</strong></div>
+</footer>
+<script src="assets/doc.js"></script>
+</body>
+</html>

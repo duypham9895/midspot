@@ -36,7 +36,6 @@ export interface PlaceCategory {
 }
 
 export type MapMode = 'dynamic' | 'embed';
-export type KeyMode = 'shared' | 'byok';
 export type TravelModeUsed = 'heuristic' | 'drive_essentials';
 
 export type UiStatus =
@@ -74,12 +73,6 @@ export interface VenueCandidate {
   maxMinutes: number;
   spreadMinutes: number;
   totalMinutes: number;
-  /** Only populated when user explicitly runs BYOK mode with Enterprise fields enabled */
-  byokExtras?: {
-    rating?: number;
-    userRatingCount?: number;
-    isOpenNow?: boolean;
-  };
 }
 
 export interface MidpointCenter {
@@ -100,8 +93,6 @@ export interface MidspotViewState {
   city: CityId;
   status: UiStatus;
   mapMode: MapMode;
-  keyMode: KeyMode;
-  hasByokKey: boolean;
   origins: readonly OriginPoint[];
   autocompleteQuery: string;
   autocompleteSuggestions: readonly OriginPoint[];
@@ -132,7 +123,6 @@ export interface MidspotActions {
   onSelectVenue: (placeId: string | null) => void;
   onCopyZaloSummary: () => Promise<'clipboard' | 'manual_fallback'>;
   onOpenGoogleMaps: (venue: VenueCandidate, action: 'place' | 'directions', rankIndex: number) => void;
-  onSetByokKey: (apiKey: string | null) => void;
   onToggleMobileSheet: (expanded: boolean) => void;
 }
 
@@ -159,7 +149,6 @@ export const MIDSPOT_TEST_IDS = {
   emptyState: 'empty-state',
   errorState: 'error-state',
   quotaFallbackBanner: 'quota-fallback-banner',
-  byokToggleBtn: 'byok-toggle-btn',
 } as const;
 
 /** Strict $0 Pro-tier FieldMask allowlist on shared key (no Enterprise SKU escalation) */
