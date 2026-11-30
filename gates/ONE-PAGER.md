@@ -1,13 +1,13 @@
 owner: Duy
-freshness: 2026-11-29
+freshness: 2026-11-30
 
 # ONE-PAGER — midspot
 
-> Tuyên bố nguồn sự thật duy nhất của sản phẩm **midspot** (đã chốt `Quyết định A`: thuần Google Maps ở mức `$0/tháng`, cập nhật theo S1 ngày 2026-11-29). Mọi stage sau đọc và kể lại từ file này.
+> Tuyên bố nguồn sự thật duy nhất của sản phẩm **midspot** (đã chốt `Quyết định A`: thuần Google Maps ở mức `$0/tháng`, cập nhật 2026-11-30 bỏ BYOK). Mọi stage sau đọc và kể lại từ file này.
 
 ## 1. Sản phẩm này là gì, cho ai
 
-Công cụ Web/PWA siêu nhẹ cho người chủ xị tại TP.HCM / Hà Nội nhập `2–10` mốc khu vực xuất phát (từ điển quận/giao lộ có sẵn, dán link Google Maps, hoặc Autocomplete có session token), tìm vùng/điểm gặp mặt công bằng theo thời gian chạy xe máy qua cầu sông, lọc theo loại quán (`cafe`, `nhà hàng`, `bar`, `coworking`, `công viên`, `rạp phim` hoặc từ khoá tuỳ chỉnh) trên nền Google Maps (`Dynamic Maps` có `QPD` cứng hoặc `Maps Embed` miễn phí vô hạn + tuỳ chọn `BYOK`), và mở ngay chỉ đường trên Google Maps.
+Công cụ Web/PWA siêu nhẹ cho người chủ xị tại TP.HCM / Hà Nội nhập `2–10` mốc khu vực xuất phát (từ điển quận/giao lộ có sẵn, dán link Google Maps, hoặc Autocomplete có session token), tìm vùng/điểm gặp mặt công bằng theo thời gian chạy xe máy qua cầu sông, lọc theo loại quán (`cafe`, `nhà hàng`, `bar`, `coworking`, `công viên`, `rạp phim` hoặc từ khoá tuỳ chỉnh) trên nền Google Maps (`Dynamic Maps` có `QPD` cứng hoặc `Maps Embed` miễn phí vô hạn), và mở ngay chỉ đường trên Google Maps.
 
 ## 2. Cảm giác muốn tạo ra
 

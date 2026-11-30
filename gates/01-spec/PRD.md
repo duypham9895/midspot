@@ -10,6 +10,8 @@ reviewer: Same vendor, same priors — no external verifier ran.
 # PRD — midspot (`v1`, Pure Google Maps `$0/tháng`)
 
 > **Tóm tắt quyết định:** Duy chọn **Phương án B — thuần Google Maps nhưng `$0/tháng`** (`Quyết định A`, 2026-11-29). Để chạy được ở mức `$0` mà không vỡ bill hay dính ToS `3.2.3`, `v1` khóa kiến trúc 3 tầng: **Layer 0** (từ điển mốc công cộng + parse link Google Maps + `Maps Embed` không giới hạn + outbound link chỉ đường), **Layer 1** (`Places Pro` khóa cứng `FieldMask` + `ComputeRouteMatrix Essentials` chỉ chạy khi bấm nút + hard `QPD` dưới trần miễn phí), và **Layer 2** (`Cloudflare Workers` + `Turnstile` + fallback tự động về `Maps Embed` + tuỳ chọn `BYOK`).
+>
+> **Cập nhật 2026-11-30 (`Quyết định 1/2`):** Duy chốt bỏ hẳn tính năng `BYOK` ở cả UI, hợp đồng `src/contracts/midspot.ts` và spec S1. Khi hết hạn mức miễn phí ngày, hệ thống chuyển thẳng sang `Maps Embed ($0)` và không hỗ trợ mở khoá trường Enterprise.
 
 ## Problem & Traceability
 

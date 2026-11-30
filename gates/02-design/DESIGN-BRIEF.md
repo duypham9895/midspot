@@ -27,3 +27,8 @@ owners: Design + Writer + PM
 - **Font duy nhất:** `Be Vietnam Pro` (`400`, `500`, `600`, `700`) + `font-variant-numeric: tabular-nums lining-nums` cho phút ETA và km (không thêm monospace thứ 3, không đặt `px` lên `html`/`:root`, tối đa 3 cỡ chữ thân bài, input `>= max(16px, 1rem)` chống iOS auto-zoom, 4 dải `line-height` cho dấu chồng tiếng Việt).
 - **Desktop (`>= 1024px`):** Split-pane toàn màn hình (`100dvh`): cột điều khiển & danh sách quán bên trái (`400–440px`), Google Map (`Dynamic` hoặc `Maps Embed` `iframe`) tràn bên phải.
 - **Mobile (`320–768px`):** Header gọn `<= 12% dvh`, bản đồ phía trên, bottom sheet thu/mở mượt bên dưới; dải category pill **1 hàng vuốt ngang** có mask mờ mép (cấm rớt tường đa dòng, cấm `...` cụt chữ); `0` chồng lấn (`<= 0.5px`), touch target `>= 44×44px`.
+
+## 4. Chốt hướng giao diện & gỡ BYOK (2026-11-30)
+
+- **Bỏ hẳn BYOK (`Quyết định 1/2`):** Gỡ nút/hộp thoại key riêng, `keyMode`, `hasByokKey`, `byokExtras` khỏi UI và `src/contracts/midspot.ts`.
+- **Phương án A (`Quyết định 2/2`):** Bản đồ tràn toàn màn hình từ `y = 0` + sheet nổi bên trái trên desktop (`384px`, bo `16px`) và bottom sheet trên mobile; bỏ hẳn thanh masthead SaaS, bỏ thanh toolbar bản đồ phụ, bỏ card lồng card và nhãn ALL-CAPS, thay danh sách quán bằng hàng phân cách hairline phẳng kèm `Q1..Q6` và 1 dòng công bằng `Xa nhất X phút · chênh Y phút`.

@@ -26,7 +26,7 @@
   <h1 class="r">Thuần Google Maps ở $0/tháng,<br>khoá FieldMask và sẵn sàng cho Codex.</h1>
 
   <div class="tldr r">
-    <p><strong>Quyết định A đã khoá:</strong> Dùng thuần Google Maps (không trộn OSM) và giữ hoá đơn $0/tháng bằng 3 lớp: Layer 0 không API (mốc công cộng + Maps Embed vô hạn), Layer 1 khoá FieldMask Pro + hard QPD dưới trần free, Layer 2 Cloudflare Worker + Turnstile + BYOK.</p>
+    <p><strong>Quyết định A đã khoá (cập nhật 2026-11-30):</strong> Dùng thuần Google Maps (không trộn OSM) và giữ hoá đơn $0/tháng bằng 3 lớp: Layer 0 không API (mốc công cộng + Maps Embed vô hạn), Layer 1 khoá FieldMask Pro + hard QPD dưới trần free, Layer 2 Cloudflare Worker + Turnstile + fallback Maps Embed (đã bỏ BYOK).</p>
   </div>
 </section>
 
@@ -44,7 +44,7 @@
       </tbody>
     </table>
   </div>
-  <div class="k c r"><p><strong>Phát hiện T3 trước khi code:</strong> <code>googleMapsUri</code> nằm ở bậc Pro, còn <code>rating</code> và <code>openingHours</code> là Enterprise ($35–$40+/1k). Vì vậy UI mặc định ẩn số sao/giờ mở cửa, dẫn 1 chạm sang Google Maps (chỉ mở Enterprise khi user nhập BYOK).</p></div>
+  <div class="k c r"><p><strong>Phát hiện T3 trước khi code:</strong> <code>googleMapsUri</code> nằm ở bậc Pro, còn <code>rating</code> và <code>openingHours</code> là Enterprise ($35–$40+/1k). Vì vậy UI ẩn hoàn toàn số sao/giờ mở cửa, dẫn 1 chạm sang Google Maps (không dùng BYOK).</p></div>
 </section>
 
 <section>

@@ -35,3 +35,4 @@ Bảng định tuyến đầy đủ — phòng ban nào vào, gọi lệnh gì: 
 | 2026-11-29 | APPROVE 00-discovery | Duy duyệt S0 Discovery (/vibe-approve midspot 00-discovery), đẩy con trỏ sang 01-spec |
 | 2026-11-29 | Quyết định A | Duy chọn Phương án B: thuần Google Maps nhưng $0/tháng (khóa FieldMask Pro, hard QPD dưới trần free, fallback Maps Embed không giới hạn, tuỳ chọn BYOK) |
 | 2026-11-29 | APPROVE 01-spec | Duy duyệt S1 Spec (/vibe-approve midspot 01-spec), đẩy con trỏ sang 02-design (Codex phụ trách UI/UX theo docs/CODEX-UI-HANDOFF.md) |
+| 2026-11-30 | Cập nhật Quyết định A | Duy chọn Option A (Quyết định 1/2): bỏ hẳn tính năng BYOK khỏi UI, hợp đồng TypeScript và spec S1; khi hết lượt miễn phí chỉ chuyển sang Google Maps Embed ($0) |

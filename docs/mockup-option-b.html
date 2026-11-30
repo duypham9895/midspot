@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="vi" data-tier="reference" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Midspot — Phương án B: Bảng giờ chia đôi biên tập</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: transparent;
+      color: #18181b;
+      font: 400 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; background: transparent; border: 0; padding: 0; }
+    :focus-visible { outline: 2px solid #b83b14; outline-offset: 2px; }
+    .num { font-variant-numeric: tabular-nums lining-nums; }
+
+    .split-frame {
+      --paper: #fbfaf8;
+      --paper-2: #f2efe9;
+      --paper-active: #f8ebe6;
+      --ink: #18181b;
+      --ink-muted: #5c5f66;
+      --signal: #b83b14;
+      --signal-ink: #ffffff;
+      --rule: #e4dfd5;
+      --rule-strong: #c8c0b3;
+      --map-land: #eceae2;
+      --map-water: #d4e1e6;
+      --map-park: #dfe6d5;
+      --map-road: #faf9f5;
+      --map-major: #eed9b7;
+      --map-label: #6d6b64;
+      display: grid;
+      grid-template-columns: 408px minmax(0, 1fr);
+      width: 100%;
+      height: 620px;
+      overflow: hidden;
+      border-radius: 12px;
+      border: 1px solid var(--rule-strong);
+      background: var(--paper);
+      color: var(--ink);
+      transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .split-frame[data-theme="dark"] {
+      --paper: #151618;
+      --paper-2: #1e2024;
+      --paper-active: #2a1d19;
+      --ink: #f4f3ef;
+      --ink-muted: #9a9da3;
+      --signal: #f97316;
+      --signal-ink: #151618;
+      --rule: #2a2c31;
+      --rule-strong: #41444c;
+      --map-land: #1a1c20;
+      --map-water: #172730;
+      --map-park: #1d2821;
+      --map-road: #272a30;
+      --map-major: #3b352c;
+      --map-label: #858890;
+    }
+    .split-frame[data-viewport="mobile"] {
+      width: 390px;
+      height: 680px;
+      margin: 0 auto;
+      grid-template-columns: 1fr;
+      grid-template-rows: 44px 196px minmax(0, 1fr);
+      border-radius: 20px;
+    }
+
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-right: 1px solid var(--rule-strong);
+      background: var(--paper);
+    }
+    .split-frame[data-viewport="mobile"] .left-col {
+      display: contents;
+    }
+
+    .col-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 48px;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--rule);
+      flex: none;
+    }
+    .split-frame[data-viewport="mobile"] .col-head {
+      grid-row: 1;
+      height: 44px;
+      padding: 0 14px;
+    }
+    .wordmark {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .wordmark-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--signal);
+    }
+    .head-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .text-toggle {
+      min-height: 30px;
+      padding: 0 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      border-radius: 6px;
+    }
+
+    .col-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 18px 20px;
+      display: grid;
+      align-content: start;
+      gap: 14px;
+    }
+    .split-frame[data-viewport="mobile"] .col-body {
+      grid-row: 3;
+      padding: 10px 14px 16px;
+      gap: 10px;
+    }
+
+    /* Hairline origins without box cages */
+    .origins-block {
+      display: grid;
+    }
+    .origin-line {
+      display: grid;
+      grid-template-columns: 18px minmax(0, 1fr) 24px;
+      align-items: center;
+      gap: 8px;
+      min-height: 33px;
+      border-bottom: 1px solid var(--rule);
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+    .origin-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--ink);
+      color: var(--paper);
+      font-size: 10.5px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+    .origin-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .del-btn {
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      color: var(--ink-muted);
+    }
+    .underline-input {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 36px;
+      border-bottom: 1.5px solid var(--rule-strong);
+      color: var(--ink-muted);
+    }
+    .underline-input:focus-within { border-bottom-color: var(--signal); }
+    .underline-input input {
+      width: 100%;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 13.5px;
+    }
+
+    /* Typographic underline tabs instead of button walls */
+    .tab-row {
+      display: flex;
+      gap: 14px;
+      min-height: 34px;
+      align-items: center;
+      overflow-x: auto;
+      scrollbar-width: none;
+      border-bottom: 1px solid var(--rule);
+    }
+    .tab-row::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      flex: none;
+      padding: 6px 0 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      white-space: nowrap;
+      transition: color 140ms ease-out, border-color 140ms ease-out;
+    }
+    .tab-btn[aria-pressed="true"] {
+      color: var(--ink);
+      font-weight: 700;
+      border-bottom-color: var(--signal);
+    }
+
+    .go-btn {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 8px;
+      background: var(--signal);
+      color: var(--signal-ink);
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 140ms ease-out;
+    }
+
+    /* Timetable venue rows: name left, fairness readout right */
+    .timetable-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      padding-top: 2px;
+    }
+    .timetable-head strong { color: var(--ink); font-size: 13.5px; }
+    .timetable {
+      display: grid;
+      border-top: 1px solid var(--rule-strong);
+    }
+    .tt-row {
+      border-bottom: 1px solid var(--rule);
+      padding: 10px 6px;
+      margin: 0 -6px;
+      transition: background-color 140ms ease-out;
+    }
+    .tt-row[data-selected="true"] {
+      background: var(--paper-active);
+    }
+    .tt-btn {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 26px minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: start;
+      text-align: left;
+    }
+    .tt-code {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      padding-top: 2px;
+    }
+    .tt-row[data-selected="true"] .tt-code { color: var(--signal); }
+    .tt-title {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+    .tt-addr {
+      display: block;
+      margin-top: 2px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+    .tt-time {
+      text-align: right;
+      white-space: nowrap;
+    }
+    .tt-time strong {
+      display: block;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .tt-time span {
+      display: block;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+    .tt-expand {
+      margin-top: 9px;
+      padding: 8px 0 2px 36px;
+      border-top: 1px dashed var(--rule);
+      display: grid;
+      gap: 5px;
+      font-size: 12.5px;
+    }
+    .tt-eta-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .tt-eta-line[data-max="true"] strong { color: var(--signal); }
+    .tt-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-top: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .tt-links button { color: var(--ink-muted); }
+    .tt-links button.primary { color: var(--signal); }
+
+    /* Right edge-to-edge map (no toolbar above it) */
+    .right-map {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--map-land);
+    }
+    .split-frame[data-viewport="mobile"] .right-map {
+      grid-row: 2;
+      border-bottom: 1px solid var(--rule-strong);
+    }
+    .map-svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .route-casing {
+      fill: none;
+      stroke: var(--paper);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
+    }
+    .route-line {
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      cursor: pointer;
+      transition: opacity 150ms ease-out, stroke-width 150ms ease-out;
+    }
+    .pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      z-index: 3;
+    }
+    .pin-o {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--ink);
+      color: var(--paper);
+      border: 2px solid var(--paper);
+      pointer-events: none;
+    }
+    .pin-o.is-focus { outline: 2px solid var(--signal); transform: translate(-50%, -50%) scale(1.15); }
+    .pin-v {
+      min-width: 32px;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 4px;
+      background: var(--paper);
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+    }
+    .pin-v.is-selected {
+      background: var(--signal);
+      color: var(--signal-ink);
+      border-color: var(--paper);
+      z-index: 4;
+    }
+    .r-badge {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px 3px 4px;
+      border-radius: 4px;
+      background: var(--paper);
+      color: var(--ink);
+      border: 1px solid var(--rule-strong);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      z-index: 5;
+    }
+    .r-badge.is-dimmed { opacity: 0.38; }
+    .r-badge.is-active { border-color: var(--signal); border-width: 1.5px; z-index: 6; }
+    .r-idx {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-size: 10.5px;
+    }
+
+    .preview-controls {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      z-index: 8;
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 8px;
+      background: var(--paper);
+      border: 1px solid var(--rule-strong);
+    }
+    .split-frame[data-viewport="mobile"] .preview-controls {
+      left: 8px;
+      bottom: 8px;
+      top: auto;
+      right: auto;
+    }
+    .preview-btn {
+      min-height: 26px;
+      padding: 0 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+    .preview-btn[aria-pressed="true"] {
+      background: var(--paper-2);
+      color: var(--ink);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .text-toggle:hover, .del-btn:hover { background: var(--paper-2); color: var(--ink); }
+      .tab-btn:hover { color: var(--ink); }
+      .tt-row:not([data-selected="true"]):hover { background: var(--paper-2); }
+      .go-btn:hover { opacity: 0.92; }
+      .tt-links button:hover { text-decoration: underline; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .split-frame, .tab-btn, .go-btn, .tt-row, .route-line { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="split-frame" id="frame" data-theme="light" data-viewport="desktop">
+    <div class="left-col">
+      <header class="col-head">
+        <div class="wordmark"><span class="wordmark-dot" aria-hidden="true"></span>midspot</div>
+        <div class="head-actions">
+          <button type="button" class="text-toggle" id="cityBtn">TP.HCM</button>
+          <button type="button" class="text-toggle" id="themeBtn" aria-label="Đổi giao diện sáng tối">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <path d="M20.8 15.2A9 9 0 0 1 8.8 3.2a9 9 0 1 0 12 12Z"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="col-body">
+        <div class="origins-block" id="originList"></div>
+
+        <label class="underline-input">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          <input type="text" placeholder="Thêm mốc hoặc dán link Google Maps" aria-label="Thêm mốc hoặc dán link Google Maps" />
+        </label>
+
+        <div class="tab-row" id="tabRow" role="group" aria-label="Loại địa điểm"></div>
+
+        <button type="button" class="go-btn" id="goBtn">Tìm điểm hẹn</button>
+
+        <div class="timetable-head">
+          <strong>Quanh Quận 1 · Quận 3</strong>
+          <span class="num" id="statusMsg">Xa nhất / chênh lệch</span>
+        </div>
+
+        <div class="timetable" id="timetable"></div>
+      </div>
+    </div>
+
+    <div class="right-map" aria-label="Bản đồ Sài Gòn và tuyến đường tới quán chọn">
+      <svg class="map-svg" viewBox="0 0 600 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect width="600" height="620" fill="var(--map-land)" />
+        <path d="M120 278 Q162 272 170 302 Q152 320 112 308 Z" fill="var(--map-park)" />
+        <path d="M235 220 Q268 214 276 244 Q252 256 226 242 Z" fill="var(--map-park)" />
+        <path d="M24 108 Q74 96 96 134 Q66 156 18 142 Z" fill="var(--map-park)" />
+        <path d="M485 -10 C430 80, 505 140, 455 215 C405 280, 355 270, 335 335 C315 405, 375 470, 470 545 C510 578, 555 605, 590 630"
+              fill="none" stroke="var(--map-water)" stroke-width="46" stroke-linecap="round" />
+        <g stroke="var(--map-road)" stroke-width="5" fill="none" stroke-linecap="round">
+          <path d="M20 40 L180 300 L330 450" />
+          <path d="M70 150 L350 245 L520 185" />
+          <path d="M40 340 L300 280 L425 170" />
+          <path d="M130 520 L260 350 L315 140" />
+        </g>
+        <path d="M30 580 C140 470, 195 370, 255 265 C305 175, 390 140, 540 115"
+              fill="none" stroke="var(--map-major)" stroke-width="7" stroke-linecap="round" />
+        <path d="M15 85 C100 165, 165 235, 240 315 C305 385, 350 475, 385 595"
+              fill="none" stroke="var(--map-major)" stroke-width="6" stroke-linecap="round" />
+        <g fill="var(--map-label)" font-size="12" font-weight="600">
+          <text x="28" y="96">Tân Bình</text>
+          <text x="298" y="182">Bình Thạnh</text>
+          <text x="472" y="152">Thảo Điền</text>
+          <text x="152" y="294">Quận 3</text>
+          <text x="245" y="346">Quận 1</text>
+          <text x="334" y="534">Quận 7</text>
+        </g>
+        <g id="routeLayer"></g>
+      </svg>
+      <div id="mapPins"></div>
+      <div class="preview-controls" role="group" aria-label="Tuỳ chỉnh xem bản mẫu">
+        <button type="button" class="preview-btn" id="vpDesktop" aria-pressed="true">Desktop</button>
+        <button type="button" class="preview-btn" id="vpMobile" aria-pressed="false">Mobile 390px</button>
+        <button type="button" class="preview-btn" id="vpTheme" aria-pressed="false">Tối</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ORIGINS = [
+      { id: 'o1', label: 'Phú Mỹ Hưng (Q7)', x: 358, y: 556, color: '#b83b14' },
+      { id: 'o2', label: 'Thảo Điền (Thủ Đức)', x: 502, y: 174, color: '#1d4ed8' },
+      { id: 'o3', label: 'Sân bay Tân Sơn Nhất', x: 64, y: 124, color: '#0f766e' },
+      { id: 'o4', label: 'Hàng Xanh (Bình Thạnh)', x: 368, y: 204, color: '#7c3aed' },
+    ];
+    const TABS = [
+      { id: 'cafe', label: 'Cà phê' },
+      { id: 'food', label: 'Ăn uống' },
+      { id: 'tea', label: 'Trà sữa' },
+      { id: 'work', label: 'Làm việc' },
+      { id: 'park', label: 'Công viên' },
+      { id: 'custom', label: 'Tuỳ chọn' },
+    ];
+    const VENUES = [
+      {
+        id: 'v1', code: 'Q1', name: 'Okia Coffee Roasters', addr: '42 Phạm Ngọc Thạch, Q.3',
+        x: 238, y: 274, max: 19, spread: 9,
+        routes: [
+          { originId: 'o1', km: '8,2', min: 19, pts: '358,556 320,450 286,345 238,274', lx: 312, ly: 422 },
+          { originId: 'o2', km: '5,9', min: 17, pts: '502,174 434,185 368,214 304,242 238,274', lx: 418, ly: 202 },
+          { originId: 'o3', km: '5,5', min: 16, pts: '64,124 104,185 162,226 238,274', lx: 130, ly: 192 },
+          { originId: 'o4', km: '3,1', min: 10, pts: '368,204 322,235 280,256 238,274', lx: 352, ly: 274 },
+        ],
+      },
+      {
+        id: 'v2', code: 'Q2', name: 'Mơ Đi Hội', addr: '145 Điện Biên Phủ, Q.1',
+        x: 278, y: 246, max: 20, spread: 11,
+        routes: [
+          { originId: 'o1', km: '8,7', min: 20, pts: '358,556 330,442 305,336 278,246', lx: 328, ly: 398 },
+          { originId: 'o2', km: '5,0', min: 14, pts: '502,174 422,188 348,214 278,246', lx: 410, ly: 194 },
+          { originId: 'o3', km: '6,2', min: 18, pts: '64,124 132,165 206,210 278,246', lx: 158, ly: 178 },
+          { originId: 'o4', km: '2,4', min: 9, pts: '368,204 324,225 278,246', lx: 356, ly: 224 },
+        ],
+      },
+      {
+        id: 'v3', code: 'Q3', name: 'Tiệm Trà Sân Vườn Tú Xương', addr: '18 Tú Xương, Q.3',
+        x: 184, y: 298, max: 18, spread: 6,
+        routes: [
+          { originId: 'o1', km: '7,6', min: 18, pts: '358,556 290,455 230,374 184,298', lx: 278, ly: 432 },
+          { originId: 'o2', km: '6,8', min: 18, pts: '502,174 404,218 290,264 184,298', lx: 388, ly: 232 },
+          { originId: 'o3', km: '4,8', min: 14, pts: '64,124 94,205 140,256 184,298', lx: 102, ly: 214 },
+          { originId: 'o4', km: '3,9', min: 12, pts: '368,204 286,245 235,274 184,298', lx: 338, ly: 278 },
+        ],
+      },
+    ];
+
+    let state = {
+      selectedVenue: 'v1',
+      activeOrigin: null,
+      tab: 'cafe',
+      city: 'TP.HCM',
+      theme: 'light',
+      viewport: 'desktop',
+    };
+
+    const frame = document.getElementById('frame');
+    const originList = document.getElementById('originList');
+    const tabRow = document.getElementById('tabRow');
+    const timetable = document.getElementById('timetable');
+    const routeLayer = document.getElementById('routeLayer');
+    const mapPins = document.getElementById('mapPins');
+    const statusMsg = document.getElementById('statusMsg');
+
+    function pct(x, y) {
+      return { left: `${(x / 600) * 100}%`, top: `${(y / 620) * 100}%` };
+    }
+
+    function render() {
+      frame.dataset.theme = state.theme;
+      frame.dataset.viewport = state.viewport;
+      document.getElementById('vpDesktop').setAttribute('aria-pressed', String(state.viewport === 'desktop'));
+      document.getElementById('vpMobile').setAttribute('aria-pressed', String(state.viewport === 'mobile'));
+      document.getElementById('vpTheme').setAttribute('aria-pressed', String(state.theme === 'dark'));
+
+      const venue = VENUES.find((v) => v.id === state.selectedVenue) || VENUES[0];
+
+      originList.innerHTML = ORIGINS.map((o, i) => `
+        <div class="origin-line">
+          <span class="origin-dot num">${i + 1}</span>
+          <span class="origin-name">${o.label}</span>
+          <button type="button" class="del-btn" aria-label="Xoá ${o.label}">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18"/>
+            </svg>
+          </button>
+        </div>
+      `).join('');
+
+      tabRow.innerHTML = TABS.map((t) => `
+        <button type="button" class="tab-btn" data-tab="${t.id}" aria-pressed="${state.tab === t.id}">${t.label}</button>
+      `).join('');
+
+      timetable.innerHTML = VENUES.map((v) => {
+        const selected = v.id === venue.id;
+        const maxMin = Math.max(...v.routes.map((r) => r.min));
+        const expand = selected ? `
+          <div class="tt-expand">
+            ${v.routes.map((r, idx) => `
+              <div class="tt-eta-line" data-max="${r.min === maxMin}">
+                <span>${idx + 1}. ${ORIGINS[idx].label}</span>
+                <strong class="num">${r.min} phút · ${r.km} km</strong>
+              </div>
+            `).join('')}
+            <div class="tt-links">
+              <button type="button" class="primary">Chỉ đường</button>
+              <button type="button">Xem Google Maps</button>
+              <button type="button" data-copy="${v.name}">Gửi nhóm</button>
+            </div>
+          </div>
+        ` : '';
+        return `
+          <div class="tt-row" data-selected="${selected}">
+            <button type="button" class="tt-btn" data-venue="${v.id}" aria-pressed="${selected}">
+              <span class="tt-code num">${v.code}</span>
+              <span>
+                <span class="tt-title">${v.name}</span>
+                <span class="tt-addr">${v.addr}</span>
+              </span>
+              <span class="tt-time num">
+                <strong>${v.max} phút</strong>
+                <span>chênh ${v.spread}p</span>
+              </span>
+            </button>
+            ${expand}
+          </div>
+        `;
+      }).join('');
+
+      routeLayer.innerHTML = venue.routes.map((r) => {
+        const orig = ORIGINS.find((o) => o.id === r.originId);
+        const focused = state.activeOrigin === r.originId;
+        const dimmed = state.activeOrigin && !focused;
+        return `
+          <polyline class="route-casing" points="${r.pts}" stroke-width="${focused ? 9 : 7}" style="opacity:${dimmed ? 0.25 : 0.9}" />
+          <polyline class="route-line" data-origin="${r.originId}" points="${r.pts}" stroke="${orig.color}"
+            stroke-width="${focused ? 6 : 4}" style="opacity:${dimmed ? 0.26 : 0.94}" />
+        `;
+      }).join('');
+
+      const oHtml = ORIGINS.map((o, i) => {
+        const p = pct(o.x, o.y);
+        return `<span class="pin pin-o num ${state.activeOrigin === o.id ? 'is-focus' : ''}" style="left:${p.left};top:${p.top}">${i + 1}</span>`;
+      }).join('');
+
+      const vHtml = VENUES.map((v) => {
+        const p = pct(v.x, v.y);
+        return `<button type="button" class="pin pin-v num ${v.id === venue.id ? 'is-selected' : ''}" data-venue="${v.id}"
+          style="left:${p.left};top:${p.top}" aria-pressed="${v.id === venue.id}">${v.code}</button>`;
+      }).join('');
+
+      const rHtml = venue.routes.map((r) => {
+        const idx = ORIGINS.findIndex((o) => o.id === r.originId) + 1;
+        const orig = ORIGINS[idx - 1];
+        const p = pct(r.lx, r.ly);
+        const focused = state.activeOrigin === r.originId;
+        const dimmed = state.activeOrigin && !focused;
+        return `
+          <button type="button" class="r-badge ${focused ? 'is-active' : ''} ${dimmed ? 'is-dimmed' : ''}"
+            data-origin="${r.originId}" style="left:${p.left};top:${p.top}" aria-pressed="${focused}">
+            <span class="r-idx num" style="background:${orig.color}">${idx}</span>
+            <span class="num">${r.km} km · ${r.min} phút</span>
+          </button>
+        `;
+      }).join('');
+
+      mapPins.innerHTML = oHtml + vHtml + rHtml;
+    }
+
+    frame.addEventListener('click', (e) => {
+      const vBtn = e.target.closest('[data-venue]');
+      if (vBtn) {
+        state.selectedVenue = vBtn.dataset.venue;
+        state.activeOrigin = null;
+        render();
+        return;
+      }
+      const oBtn = e.target.closest('[data-origin]');
+      if (oBtn) {
+        const oid = oBtn.dataset.origin;
+        state.activeOrigin = state.activeOrigin === oid ? null : oid;
+        render();
+        return;
+      }
+      const tBtn = e.target.closest('[data-tab]');
+      if (tBtn) {
+        state.tab = tBtn.dataset.tab;
+        render();
+        return;
+      }
+      const copyBtn = e.target.closest('[data-copy]');
+      if (copyBtn) {
+        statusMsg.textContent = `Đã chép ${copyBtn.dataset.copy}`;
+        return;
+      }
+      if (e.target.id === 'cityBtn') {
+        state.city = state.city === 'TP.HCM' ? 'Hà Nội' : 'TP.HCM';
+        e.target.textContent = state.city;
+        return;
+      }
+      if (e.target.closest('#themeBtn') || e.target.id === 'vpTheme') {
+        state.theme = state.theme === 'light' ? 'dark' : 'light';
+        render();
+        return;
+      }
+      if (e.target.id === 'vpDesktop') {
+        state.viewport = 'desktop';
+        render();
+        return;
+      }
+      if (e.target.id === 'vpMobile') {
+        state.viewport = 'mobile';
+        render();
+        return;
+      }
+      if (e.target.id === 'goBtn') {
+        statusMsg.textContent = 'Đã cập nhật 3 gợi ý';
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>

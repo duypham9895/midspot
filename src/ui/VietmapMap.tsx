@@ -16,6 +16,13 @@ const routePalette = ['#0f766e', '#1d4ed8', '#b45309', '#7c3aed', '#be123c', '#0
 const kmFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 const etaFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
 
+function mapFitPadding(container: HTMLElement | null) {
+  if (container && container.clientWidth >= 1024) {
+    return { top: 56, right: 56, bottom: 56, left: 424 };
+  }
+  return 48;
+}
+
 const cityCenters = {
   hcmc: [106.704, 10.784],
   hanoi: [105.843, 21.029],
@@ -251,7 +258,7 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
       if (unique.size > 1) {
         const bounds = new sdk.LngLatBounds();
         points.forEach(({ coordinates }) => bounds.extend(coordinates));
-        map.fitBounds(bounds, { padding: 48, maxZoom: 16, duration: 0 });
+        map.fitBounds(bounds, { padding: mapFitPadding(element), maxZoom: 16, duration: 0 });
       } else {
         map.jumpTo({ center: points[0]?.coordinates ?? cityCenters[city], zoom: points.length ? 15 : 12 });
       }
@@ -354,7 +361,7 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
         origins.forEach((origin) => bounds.extend([origin.lng, origin.lat]));
         bounds.extend([routeVenue.lng, routeVenue.lat]);
         nextResults.forEach((route) => route.coordinates.forEach((coord) => bounds.extend(coord)));
-        map.fitBounds(bounds, { padding: 56, maxZoom: 16, duration: 0 });
+        map.fitBounds(bounds, { padding: mapFitPadding(element), maxZoom: 16, duration: 0 });
       }
 
       setRouteResults(nextResults);

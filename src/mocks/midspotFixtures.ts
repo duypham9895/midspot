@@ -124,8 +124,7 @@ export type MockScenarioName =
   | 'empty'
   | 'success'
   | 'error'
-  | 'quota_fallback'
-  | 'byok';
+  | 'quota_fallback';
 
 export function buildMockZaloSummary(venues: readonly VenueCandidate[], zoneLabel: string): string {
   const top = venues.slice(0, 3);
@@ -142,8 +141,6 @@ export function createMockScenario(scenario: MockScenarioName = 'idle'): Midspot
     city: 'hcmc',
     status: 'idle',
     mapMode: 'dynamic',
-    keyMode: 'shared',
-    hasByokKey: false,
     origins: [CURATED_PRESETS.hcmc[0], CURATED_PRESETS.hcmc[3]],
     autocompleteQuery: '',
     autocompleteSuggestions: [],
@@ -211,22 +208,6 @@ export function createMockScenario(scenario: MockScenarioName = 'idle'): Midspot
           messageVi: 'Hạn mức miễn phí hôm nay đã hết — đã chuyển sang Google Maps Embed ($0 không giới hạn).',
           recoverableToEmbed: true,
         },
-      };
-    case 'byok':
-      return {
-        ...base,
-        status: 'success',
-        keyMode: 'byok',
-        hasByokKey: true,
-        origins: MOCK_ORIGINS_HCMC,
-        midpoint: MOCK_MIDPOINT_HCMC,
-        venues: MOCK_VENUES_HCMC.map((v, idx) => ({
-          ...v,
-          byokExtras: { rating: 4.6 - idx * 0.2, userRatingCount: 320 - idx * 70, isOpenNow: idx !== 2 },
-        })),
-        selectedVenueId: MOCK_VENUES_HCMC[0].placeId,
-        exactEtaUsed: true,
-        zaloSummaryText: buildMockZaloSummary(MOCK_VENUES_HCMC, MOCK_MIDPOINT_HCMC.zoneLabel),
       };
     case 'idle':
     default:

@@ -40,7 +40,7 @@ test('Route Matrix limits clamp elements to <= 20', () => {
   assert.ok(maxElements <= 20, 'MAX_ROUTE_MATRIX_ELEMENTS must be <= 20');
 });
 
-test('All 14 MIDSPOT_TEST_IDS keys are locked in contract', () => {
+test('All 13 MIDSPOT_TEST_IDS keys are locked and BYOK fields are removed from contract', () => {
   const expectedKeys = [
     'originInput',
     'originChip',
@@ -55,10 +55,12 @@ test('All 14 MIDSPOT_TEST_IDS keys are locked in contract', () => {
     'emptyState',
     'errorState',
     'quotaFallbackBanner',
-    'byokToggleBtn',
   ];
   for (const k of expectedKeys) {
     assert.ok(contractSrc.includes(`${k}:`), `Missing MIDSPOT_TEST_IDS key: ${k}`);
+  }
+  for (const removed of ['byokToggleBtn', 'onSetByokKey', 'hasByokKey', 'byokExtras']) {
+    assert.ok(!contractSrc.includes(removed), `Removed BYOK symbol still present in contract: ${removed}`);
   }
 });
 

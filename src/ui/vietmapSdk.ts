@@ -18,7 +18,10 @@ export interface VietmapInstance {
   getLayer?(id: string): unknown;
   setPaintProperty(layer: string, property: string, value: unknown): void;
   addControl(control: unknown, position: 'top-right'): void;
-  fitBounds(bounds: Bounds, options: { padding: number; maxZoom: number; duration: number }): void;
+  fitBounds(
+    bounds: Bounds,
+    options: { padding: number | { top: number; bottom: number; left: number; right: number }; maxZoom: number; duration: number },
+  ): void;
   jumpTo(options: { center: Coordinates; zoom: number }): void;
   project(point: Coordinates): { x: number; y: number };
   on(event: 'moveend', handler: () => void): void;

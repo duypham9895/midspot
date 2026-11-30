@@ -1,81 +1,75 @@
-/* Midspot Design Tokens (Light: Crisp Cartographic · Dark: Marine Charcoal)
+/* Midspot Design Tokens (Option A: Full-Bleed Map + Floating Sheet)
    Solid hex fallbacks always precede oklch() / color-mix(). */
 
 :root {
   color-scheme: light;
-  --bg-canvas: #f6f7f5;
+  --bg-canvas: #f3f5f4;
   --bg-surface: #ffffff;
-  --bg-elevated: #eef1ee;
-  --fg-primary: #11181c;
-  --fg-muted: #4e5a61;
-  --accent: #0f766e;
-  --accent-strong: #0d5e58;
+  --bg-elevated: #eff2f1;
+  --bg-active-row: #eef7f5;
+  --fg-primary: #14181a;
+  --fg-muted: #555f66;
+  --accent: #0e6b63;
+  --accent-strong: #0b5952;
   --accent-fg: #ffffff;
-  --accent-tint: #e6f4f2;
-  --accent-tint: color-mix(in srgb, #0f766e 10%, #ffffff);
-  --warn: #c2410c;
-  --warn-tint: #fff2eb;
-  --warn-tint: color-mix(in srgb, #c2410c 10%, #ffffff);
+  --accent-tint: #e8f5f3;
+  --accent-tint: color-mix(in srgb, #0e6b63 10%, #ffffff);
+  --cta-bg: #14181a;
+  --cta-fg: #ffffff;
+  --warn: #b45309;
+  --warn-tint: #fff3eb;
   --danger: #b91c1c;
-  --rule: #e2e7e4;
-  --rule-2: #cbd3ce;
-  --rule-ui: #687773;
+  --rule: #e4e7e8;
+  --rule-2: #d0d5d7;
+  --rule-ui: #687378;
 
-  --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --text-heading: clamp(1.5rem, 1.3rem + 0.9vw, 1.875rem);
+  --shadow-sheet: 0 12px 32px rgba(15, 23, 28, 0.14), 0 1px 3px rgba(15, 23, 28, 0.08);
+  --shadow-pill: 0 2px 8px rgba(15, 23, 28, 0.16);
+
+  --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --text-heading: clamp(1.125rem, 1rem + 0.45vw, 1.3125rem);
   --text-body: 1rem;
   --text-sm: 0.875rem;
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
   --radius-pill: 999px;
-
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
 
   --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 150ms;
-  --dur-panel: 240ms;
-}
 
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg-canvas: #0f1417;
-  --bg-surface: #161e22;
-  --bg-elevated: #1e292e;
-  --fg-primary: #eef2f4;
-  --fg-muted: #9ba9b0;
-  --accent: #2dd4bf;
-  --accent-strong: #0f766e;
-  --accent-fg: #ffffff;
-  --accent-tint: #133133;
-  --accent-tint: color-mix(in srgb, #2dd4bf 14%, #161e22);
-  --warn: #fb923c;
-  --warn-tint: #2d1f16;
-  --warn-tint: color-mix(in srgb, #fb923c 14%, #161e22);
-  --danger: #f87171;
-  --rule: #232f35;
-  --rule-2: #314149;
-  --rule-ui: #64747a;
-}
-
-:root {
-  --masthead: #153d3c;
-  --masthead-ink: #f1faf6;
-  --masthead-control: #275452;
-  --masthead-ring: #95e3d5;
-  --map-land: #e9eee5;
-  --map-pin: #25454b;
+  --map-land: #eef1ed;
+  --map-pin: #14181a;
   --map-pin-fg: #ffffff;
 }
 
 :root[data-theme="dark"] {
-  --map-land: #233135;
-  --map-pin: #cde1e4;
-  --map-pin-fg: #14282d;
+  color-scheme: dark;
+  --bg-canvas: #1f2529;
+  --bg-surface: #161a1d;
+  --bg-elevated: #232a2f;
+  --bg-active-row: #172a28;
+  --fg-primary: #eef2f4;
+  --fg-muted: #9aa5ab;
+  --accent: #2dd4bf;
+  --accent-strong: #0e6b63;
+  --accent-fg: #0f1716;
+  --accent-tint: #153230;
+  --accent-tint: color-mix(in srgb, #2dd4bf 14%, #161a1d);
+  --cta-bg: #eef2f4;
+  --cta-fg: #14181a;
+  --warn: #fb923c;
+  --warn-tint: #2d1f16;
+  --danger: #f87171;
+  --rule: #282f34;
+  --rule-2: #364047;
+  --rule-ui: #68757c;
+
+  --shadow-sheet: 0 14px 36px rgba(0, 0, 0, 0.45);
+  --shadow-pill: 0 3px 10px rgba(0, 0, 0, 0.4);
+
+  --map-land: #1a2125;
+  --map-pin: #eef2f4;
+  --map-pin-fg: #14181a;
 }

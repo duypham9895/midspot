@@ -27,7 +27,6 @@ function readInitialScenario(): MockScenarioName {
     'success',
     'error',
     'quota_fallback',
-    'byok',
   ];
   return raw && valid.includes(raw) ? raw : 'idle';
 }
@@ -135,12 +134,6 @@ function App() {
         return 'manual_fallback';
       },
       onOpenGoogleMaps: () => {},
-      onSetByokKey: (apiKey) =>
-        setState((s) => ({
-          ...s,
-          hasByokKey: Boolean(apiKey),
-          keyMode: apiKey ? 'byok' : 'shared',
-        })),
       onToggleMobileSheet: (mobileSheetExpanded) =>
         setState((s) => ({ ...s, mobileSheetExpanded })),
     }),

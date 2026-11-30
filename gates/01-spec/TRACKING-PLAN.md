@@ -22,6 +22,7 @@ owner: Data
 | Ngày khoá | Tên event (`PulseEventName`) | Khi nào kích hoạt | Thuộc tính được phép (`no PII`) |
 |---|---|---|---|
 | 2026-11-29 | `session_started` | Tải xong giao diện chính (1 lần/phiên) | `viewport_tier` (`sm`/`md`/`lg`), `key_mode` (`shared`/`byok`) |
+| 2026-11-30 | `session_started` | Tải xong giao diện chính (1 lần/phiên, cập nhật sau Quyết định 1/2 bỏ BYOK) | `viewport_tier` (`sm`/`md`/`lg`) — bỏ thuộc tính `key_mode` |
 | 2026-11-29 | `origins_ready` | Danh sách đạt `>= 2` mốc lần đầu trong phiên | `origin_count`, `zero_api_count` |
 | 2026-11-29 | `midpoint_searched` | Người dùng bấm nút tìm quán ở giữa | `origin_count`, `category_id`, `map_mode` (`dynamic`/`embed`) |
 | 2026-11-29 | `exact_eta_checked` | Người dùng chủ động bấm **"Đo ETA chính xác"** | `matrix_elements` (tối đa `20`), `reduced_from_n` (`true`/`false`) |

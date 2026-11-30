@@ -10,7 +10,6 @@ const paths = {
   close: <path d="m6 6 12 12M18 6 6 18" />,
   moon: <path d="M20.8 15.2A9 9 0 0 1 8.8 3.2a9 9 0 1 0 12 12Z" />,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>,
-  key: <><circle cx="8" cy="8" r="4" /><path d="m11 11 9 9m-3-3 3-3m-6 0 3-3" /></>,
   chevron: <path d="m6 9 6 6 6-6" />,
   coffee: <><path d="M4 7h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V7Zm13 1h2a2 2 0 0 1 0 4h-2M3 21h17M8 2v2m5-2v2" /></>,
   food: <path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-3 1-5 4-5 8h5" />,
