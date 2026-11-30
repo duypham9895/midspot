@@ -6,7 +6,8 @@ import type {
   PlaceCategory,
   VenueCandidate,
 } from '../contracts/midspot';
-import { buildDirectionsMapsUrl, buildPlaceMapsUrl } from '../ui/googleMapsLinks';
+import { buildDirectionsMapsUrl, buildPlaceMapsUrl } from '../core/googleMapsLinks.ts';
+import { formatZaloSummary } from '../core/zaloSummary.ts';
 
 export const PLACE_CATEGORIES: readonly PlaceCategory[] = [
   { id: 'cafe', labelVi: 'Cà phê', includedTypes: ['cafe', 'coffee_shop'], defaultQuery: 'cafe' },
@@ -166,14 +167,12 @@ export type MockScenarioName =
   | 'error'
   | 'quota_fallback';
 
-export function buildMockZaloSummary(venues: readonly VenueCandidate[], zoneLabel: string): string {
-  const top = venues.slice(0, 3);
-  if (top.length === 0) return '';
-  const lines = [`[Midspot] Gợi ý điểm hẹn công bằng (${zoneLabel}):`];
-  top.forEach((v, i) => {
-    lines.push(`${i + 1}. ${v.name} — xa nhất ${v.maxMinutes} phút (lệch ${v.spreadMinutes}p) | ${v.googleMapsUri}`);
-  });
-  return lines.join('\n');
+export function buildMockZaloSummary(
+  venues: readonly VenueCandidate[],
+  zoneLabel: string,
+  city: CityId = 'hcmc',
+): string {
+  return formatZaloSummary(venues, zoneLabel, city);
 }
 
 export function createMockScenario(scenario: MockScenarioName = 'idle'): MidspotViewState {

@@ -11,6 +11,8 @@ import {
   CURATED_PRESETS,
   type MockScenarioName,
 } from './mocks/midspotFixtures';
+import { clampRouteMatrixBudget } from './core/fieldMaskGuard.ts';
+import { parseGoogleMapsOriginUrl } from './core/urlParser.ts';
 import { calculatePreview } from './mocks/calculatePreview';
 import { MidspotShell } from './ui/MidspotShell';
 import './styles/tokens.css';
@@ -60,29 +62,18 @@ function App() {
           return updateOrigins(s, [...s.origins, found]);
         }),
       onPasteMapsUrl: (rawUrl) => {
-        const match = rawUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-        if (!match || Math.abs(Number(match[1])) > 90 || Math.abs(Number(match[2])) > 180) {
+        const parsed = parseGoogleMapsOriginUrl(rawUrl);
+        if (!parsed.ok) {
           setState((s) => ({
             ...s,
             status: 'error',
-            error: {
-              code: 'INVALID_URL',
-              messageVi: 'Link Google Maps chưa chứa toạ độ @lat,lng hợp lệ.',
-              recoverableToEmbed: false,
-            },
+            error: parsed.error,
           }));
           return;
         }
-        const point: OriginPoint = {
-          id: crypto.randomUUID(),
-          label: `Ghim bản đồ (${Number(match[1]).toFixed(3)}, ${Number(match[2]).toFixed(3)})`,
-          lat: Number(match[1]),
-          lng: Number(match[2]),
-          source: 'maps_url',
-        };
-        setState((s) => s.origins.length < LIMITS.MAX_ORIGINS
-          ? updateOrigins({ ...s, error: null }, [...s.origins, point])
-          : s);
+        setState((s) => (s.origins.length < LIMITS.MAX_ORIGINS
+          ? updateOrigins({ ...s, error: null }, [...s.origins, parsed.origin])
+          : s));
       },
       onTypeAutocomplete: (query) =>
         setState((s) => {
@@ -115,12 +106,14 @@ function App() {
           : { ...s, customQuery }),
       onSearchMidpoint: () => setState(calculatePreview),
       onCheckExactEta: () =>
-        setState((s) => ({
-          ...s,
-          exactEtaUsed: true,
-          exactEtaReducedFromCount:
-            s.origins.length > LIMITS.MAX_EXACT_ETA_ORIGINS ? s.origins.length : null,
-        })),
+        setState((s) => {
+          const clamped = clampRouteMatrixBudget(s.origins, s.venues, s.city);
+          return {
+            ...s,
+            exactEtaUsed: true,
+            exactEtaReducedFromCount: clamped.reducedFromCount,
+          };
+        }),
       onSelectVenue: (selectedVenueId) => setState((s) => ({ ...s, selectedVenueId })),
       onCopyZaloSummary: async () => {
         try {
