@@ -297,6 +297,7 @@ small { font-size: var(--text-sm); }
 .google-pin--venue { min-inline-size: 44px; min-block-size: 44px; }
 .google-pin--venue.is-selected { background: var(--accent-strong); color: var(--accent-fg); outline: 2px solid var(--bg-surface); }
 .vietmap-map-canvas .google-pin--origin, .vietmap-map-canvas .google-pin--midpoint { pointer-events: none; }
+.vietmap-map-canvas .google-pin--midpoint { min-inline-size: 18px; min-block-size: 18px; padding: 0; }
 .vietmap-venue-pin { color: #174996; border: 0; padding: 0; background: transparent; }
 .vietmap-venue-pin[data-offset="true"]::after {
   content: '';

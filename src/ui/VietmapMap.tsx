@@ -86,8 +86,8 @@ export function VietmapMap({ state, onFailure, onSelectVenue }: {
     }));
     if (midpoint) points.push({
       coordinates: [midpoint.lng, midpoint.lat],
-      label: 'Điểm hẹn đề xuất',
-      description: midpoint.zoneLabel,
+      label: '',
+      description: `Tâm điểm hẹn: ${midpoint.zoneLabel}`,
       kind: 'midpoint',
     });
 
