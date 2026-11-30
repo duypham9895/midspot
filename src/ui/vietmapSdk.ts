@@ -1,8 +1,22 @@
 type Coordinates = [number, number];
 
+export interface RouteFeatures {
+  type: 'FeatureCollection';
+  features: {
+    type: 'Feature';
+    properties: { originId: string; color: string };
+    geometry: { type: 'LineString'; coordinates: Coordinates[] };
+  }[];
+}
+
 interface Bounds { extend(point: Coordinates): void; }
 
 export interface VietmapInstance {
+  addSource(id: string, source: { type: 'geojson'; data: RouteFeatures }): void;
+  getSource(id: string): { setData(data: RouteFeatures): void } | undefined;
+  addLayer(layer: { id: string; type: 'line'; source: string; layout?: Record<string, unknown>; paint: Record<string, unknown> }): void;
+  getLayer?(id: string): unknown;
+  setPaintProperty(layer: string, property: string, value: unknown): void;
   addControl(control: unknown, position: 'top-right'): void;
   fitBounds(bounds: Bounds, options: { padding: number; maxZoom: number; duration: number }): void;
   jumpTo(options: { center: Coordinates; zoom: number }): void;
@@ -10,6 +24,9 @@ export interface VietmapInstance {
   on(event: 'moveend', handler: () => void): void;
   off(event: 'moveend', handler: () => void): void;
   on(event: 'error', handler: (event: { error: Error & { status?: number } }) => void): void;
+  on(event: 'click' | 'mouseenter' | 'mouseleave', layer: string, handler: (event: { features?: { properties?: { originId?: string } }[] }) => void): void;
+  off(event: 'click' | 'mouseenter' | 'mouseleave', layer: string, handler: (event: { features?: { properties?: { originId?: string } }[] }) => void): void;
+  getCanvas?(): HTMLElement;
   once(event: 'load', handler: () => void): void;
   remove(): void;
   resize(): void;

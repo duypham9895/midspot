@@ -14,9 +14,42 @@ async function readBody(req) {
   return JSON.parse(body);
 }
 
+function decodePolyline(encoded) {
+  if (typeof encoded !== 'string' || !encoded) return [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+  const coordinates = [];
+  function delta() {
+    let result = 0;
+    for (let shift = 0; shift <= 30 && index < encoded.length; shift += 5) {
+      const byte = encoded.charCodeAt(index++) - 63;
+      if (byte < 0 || byte > 63) break;
+      result |= (byte & 31) << shift;
+      if (byte < 32) return result & 1 ? ~(result >>> 1) : result >>> 1;
+    }
+    throw new Error('Invalid route geometry');
+  }
+  while (index < encoded.length) {
+    lat += delta();
+    lng += delta();
+    if (!validPoint({ lat: lat / 1e5, lng: lng / 1e5 })) throw new Error('Invalid route coordinate');
+    coordinates.push([lng / 1e5, lat / 1e5]);
+  }
+  return coordinates;
+}
+
+function safeDecodePolyline(encoded) {
+  try {
+    return decodePolyline(encoded);
+  } catch {
+    return [];
+  }
+}
+
 async function route(key, origin, destination) {
   if (origin.lat === destination.lat && origin.lng === destination.lng) {
-    return { distanceMeters: 0, durationMillis: 0 };
+    return { distanceMeters: 0, durationMillis: 0, coordinates: [] };
   }
   const query = new URLSearchParams({ apikey: key, vehicle: 'car' });
   query.append('point', `${origin.lat},${origin.lng}`);
@@ -29,11 +62,16 @@ async function route(key, origin, destination) {
   const path = paths?.[0];
   if (!path || !Number.isFinite(path.distance) || path.distance < 0
     || !Number.isFinite(path.time) || path.time < 0) return null;
-  return { distanceMeters: path.distance, durationMillis: path.time };
+  return {
+    distanceMeters: path.distance,
+    durationMillis: path.time,
+    coordinates: safeDecodePolyline(path.points),
+  };
 }
 
 export function vietmapPreview(key) {
-  let measuring = false;
+  let activeRequests = 0;
+  const maxConcurrent = 3;
 
   function register(server) {
     server.middlewares.use(async (req, res, next) => {
@@ -50,9 +88,9 @@ export function vietmapPreview(key) {
       const sameOrigin = req.headers.origin === `http://${req.headers.host}`;
       if (!validHost || !sameOrigin || !req.headers['content-type']?.startsWith('application/json')) return send(403, {});
       if (!key) return send(503, {});
-      if (measuring) return send(429, {});
+      if (activeRequests >= maxConcurrent) return send(429, {});
 
-      measuring = true;
+      activeRequests += 1;
       try {
         const { origins, destination } = await readBody(req);
         if (!validPoint(destination) || !Array.isArray(origins) || origins.length < 1 || origins.length > 10
@@ -68,7 +106,7 @@ export function vietmapPreview(key) {
       } catch {
         return send(400, {});
       } finally {
-        measuring = false;
+        activeRequests -= 1;
       }
     });
   }

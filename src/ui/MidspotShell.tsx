@@ -30,6 +30,9 @@ function isHttpUrl(value: string) {
 
 export function MidspotShell({ state, actions, previewEstimate }: MidspotShellProps) {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+  const [routeSelection, setRouteSelection] = useState<{
+    id: string; origins: MidspotViewState['origins']; venues: MidspotViewState['venues'];
+  }>();
   const [vietmapFailed, setVietmapFailed] = useState(false);
   const [startedGoogleMap, setStartedGoogleMap] = useState(false);
   const [googleFailed, setGoogleFailed] = useState(false);
@@ -64,6 +67,16 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
   useEffect(() => {
     if (useGoogleMap) setStartedGoogleMap(true);
   }, [useGoogleMap]);
+
+  function selectVenue(id: string | null) {
+    actions.onSelectVenue(id);
+    setRouteSelection(id ? { id, origins: state.origins, venues: state.venues } : undefined);
+  }
+
+  const routeVenue = routeSelection && routeSelection.origins === state.origins
+    && routeSelection.venues === state.venues
+    ? state.venues.find((venue) => venue.placeId === routeSelection.id)
+    : undefined;
 
   function toggleTheme() {
     const next = theme === 'dark' ? 'light' : 'dark';
@@ -255,7 +268,7 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
               key={JSON.stringify([state.midpoint.lat, state.midpoint.lng, state.origins.map(({ id, lat, lng }) => [id, lat, lng])])}
               origins={state.origins} midpoint={state.midpoint} />
           )}
-          <VenueResults state={state} actions={actions} />
+          <VenueResults state={state} actions={{ ...actions, onSelectVenue: selectVenue }} />
         </div>
       </section>
 
@@ -277,7 +290,7 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
         <MapStage state={state} embedUrl={embedUrl} useGoogleMap={useGoogleMap} useVietmap={useVietmap}
           keepGoogleMap={!googleFailed && (startedGoogleMap || useGoogleMap)}
           onGoogleFailure={() => setGoogleFailed(true)} onVietmapFailure={() => setVietmapFailed(true)}
-          onSelectVenue={actions.onSelectVenue} />
+          routeVenue={routeVenue} onSelectVenue={selectVenue} />
       </div>
 
       <dialog ref={dialog} className="key-dialog" aria-labelledby="key-heading" onClose={() => {

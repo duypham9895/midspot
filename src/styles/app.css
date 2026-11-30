@@ -328,6 +328,73 @@ small { font-size: var(--text-sm); }
 .legend-origin { background: var(--map-pin); color: var(--map-pin-fg); border-radius: 50%; }
 .legend-venue { background: #eaf2ff; color: #174996; border: 1px solid #174996; border-radius: 4px; }
 .vietmap-venue-pin:focus-visible { outline: 2px solid var(--accent); z-index: 3; }
+.vietmap-route-label {
+  display: grid;
+  place-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  z-index: 3;
+}
+.vietmap-route-label.is-active { z-index: 5; }
+.vietmap-route-label.is-dimmed { opacity: 0.45; }
+.vietmap-route-label__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 4px;
+  border: 1.5px solid var(--rule-ui);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  box-shadow: 0 2px 6px #0f14172e;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.vietmap-route-label.is-active .vietmap-route-label__pill {
+  border-color: var(--accent);
+  box-shadow: 0 3px 10px #0f141740;
+}
+.vietmap-route-label__index {
+  display: grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 0.72rem;
+  line-height: 1;
+}
+.vietmap-route-status {
+  position: absolute;
+  inset: auto auto 10px 10px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-inline-size: calc(100% - 20px);
+  padding: 6px 10px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  font-size: var(--text-sm);
+}
+.vietmap-route-reset {
+  min-block-size: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--rule-ui);
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
 .google-pin--origin.is-selected { outline: 3px solid #1c70bf; }
 .google-pin--midpoint {
   min-block-size: 38px;

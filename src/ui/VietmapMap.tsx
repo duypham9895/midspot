@@ -1,10 +1,20 @@
 
 import { useEffect, useRef, useState } from 'react';
-import { loadVietmapSdk, type VietmapInstance, type VietmapSdk } from './vietmapSdk';
-import { LIMITS, type MidspotViewState } from '../contracts/midspot';
+import { loadVietmapSdk, type RouteFeatures, type VietmapInstance, type VietmapSdk } from './vietmapSdk';
+import { LIMITS, type MidspotViewState, type OriginPoint, type VenueCandidate } from '../contracts/midspot';
 
 const env = (import.meta as ImportMeta & { env: { VITE_VIETMAP_TILEMAP_KEY?: string } }).env;
 export const hasVietmapTilemapKey = Boolean(env.VITE_VIETMAP_TILEMAP_KEY?.trim());
+
+const routeEndpoint = '/api/preview/vietmap-routes';
+const routeSourceId = 'midspot-venue-routes';
+const routeCasingLayerId = 'midspot-venue-routes-casing';
+const routeLineLayerId = 'midspot-venue-routes-line';
+const emptyRoutes: RouteFeatures = { type: 'FeatureCollection', features: [] };
+const routePalette = ['#0f766e', '#1d4ed8', '#b45309', '#7c3aed', '#be123c', '#0369a1'] as const;
+
+const kmFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+const etaFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
 
 const cityCenters = {
   hcmc: [106.704, 10.784],
@@ -16,20 +26,91 @@ interface MapPin {
   label: string;
   description: string;
   kind: 'origin' | 'venue';
+  originId?: string;
   venueId?: string;
 }
 
-export function VietmapMap({ state, onFailure, onSelectVenue }: {
+interface MeasuredVenueRoute {
+  originId: string;
+  originIndex: number;
+  originLabel: string;
+  color: string;
+  distanceMeters: number;
+  durationMillis: number;
+  coordinates: [number, number][];
+}
+
+type RouteStatus =
+  | null
+  | {
+    kind: 'loading' | 'ready' | 'partial' | 'error';
+    venueLabel: string;
+    venueName: string;
+    measured: number;
+    total: number;
+  };
+
+function formatRouteDistance(distanceMeters: number) {
+  return `${kmFormat.format(distanceMeters / 1000)} km`;
+}
+
+function formatRouteEta(durationMillis: number) {
+  if (durationMillis <= 0) return '0 phút';
+  if (durationMillis < 60_000) return '< 1 phút';
+  return `${etaFormat.format(Math.round(durationMillis / 60_000))} phút`;
+}
+
+function polylineMidpoint(
+  coordinates: [number, number][],
+  fallbackOrigin: OriginPoint,
+  fallbackDest: VenueCandidate,
+  fraction = 0.5,
+): [number, number] {
+  if (coordinates.length < 2) {
+    return [(fallbackOrigin.lng + fallbackDest.lng) / 2, (fallbackOrigin.lat + fallbackDest.lat) / 2];
+  }
+  let total = 0;
+  const lengths: number[] = [];
+  for (let i = 1; i < coordinates.length; i += 1) {
+    const dx = coordinates[i][0] - coordinates[i - 1][0];
+    const dy = coordinates[i][1] - coordinates[i - 1][1];
+    const seg = Math.hypot(dx, dy);
+    lengths.push(seg);
+    total += seg;
+  }
+  if (total <= 0) return coordinates[Math.floor(coordinates.length / 2)];
+  const targetDistance = total * fraction;
+  let walked = 0;
+  for (let i = 0; i < lengths.length; i += 1) {
+    const seg = lengths[i];
+    if (walked + seg >= targetDistance && seg > 0) {
+      const t = (targetDistance - walked) / seg;
+      const [x1, y1] = coordinates[i];
+      const [x2, y2] = coordinates[i + 1];
+      return [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
+    }
+    walked += seg;
+  }
+  return coordinates[Math.floor(coordinates.length / 2)];
+}
+
+export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
   state: MidspotViewState;
+  routeVenue?: VenueCandidate;
   onFailure: () => void;
   onSelectVenue: (id: string) => void;
 }) {
   const target = useRef<HTMLDivElement>(null);
   const initialCity = useRef(state.city);
   const [runtime, setRuntime] = useState<{ sdk: VietmapSdk; map: VietmapInstance }>();
+  const [routeResults, setRouteResults] = useState<MeasuredVenueRoute[]>([]);
+  const [routeStatus, setRouteStatus] = useState<RouteStatus>(null);
+  const [activeOriginId, setActiveOriginId] = useState<string | null>(null);
   const failure = useRef(onFailure);
   const selectVenue = useRef(onSelectVenue);
+  const originPins = useRef(new Map<string, HTMLElement>());
   const venuePins = useRef(new Map<string, HTMLButtonElement>());
+  const routeLabelEls = useRef(new Map<string, HTMLButtonElement>());
 
   useEffect(() => {
     failure.current = onFailure;
@@ -61,6 +142,25 @@ export function VietmapMap({ state, onFailure, onSelectVenue }: {
       map.once('load', () => {
         if (!active) return;
         window.clearTimeout(timer);
+        try {
+          instance.addSource(routeSourceId, { type: 'geojson', data: emptyRoutes });
+          instance.addLayer({
+            id: routeCasingLayerId,
+            type: 'line',
+            source: routeSourceId,
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.9 },
+          });
+          instance.addLayer({
+            id: routeLineLayerId,
+            type: 'line',
+            source: routeSourceId,
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': ['get', 'color'], 'line-width': 4.5, 'line-opacity': 0.92 },
+          });
+        } catch {
+          // Keep map usable even if style layer registration is unsupported.
+        }
         setRuntime({ sdk, map: instance });
       });
     }).catch(() => { if (active) failure.current(); });
@@ -74,15 +174,19 @@ export function VietmapMap({ state, onFailure, onSelectVenue }: {
   }, []);
 
   const { city, origins, venues, selectedVenueId } = state;
+  const visibleVenues = venues.slice(0, LIMITS.MAX_VENUES_PER_SEARCH);
+  const routeVenueIndex = routeVenue ? visibleVenues.findIndex((venue) => venue.placeId === routeVenue.placeId) : -1;
+  const routeVenueLabel = routeVenueIndex >= 0 ? `Q${routeVenueIndex + 1}` : 'Quán';
 
   useEffect(() => {
     if (!runtime) return;
     const { sdk, map } = runtime;
-    const points: MapPin[] = origins.map(({ label, lat, lng }, index) => ({
+    const points: MapPin[] = origins.map(({ id, label, lat, lng }, index) => ({
       coordinates: [lng, lat] as [number, number],
       label: String(index + 1),
       description: `Mốc ${index + 1}: ${label}`,
       kind: 'origin',
+      originId: id,
     }));
     venues.slice(0, LIMITS.MAX_VENUES_PER_SEARCH).forEach((venue, index) => points.push({
       coordinates: [venue.lng, venue.lat],
@@ -111,6 +215,7 @@ export function VietmapMap({ state, onFailure, onSelectVenue }: {
         }, { signal: events.signal });
       } else {
         element.textContent = point.label;
+        if (point.originId) originPins.current.set(point.originId, element);
       }
       element.title = point.description;
       element.setAttribute('aria-label', point.description);
@@ -158,6 +263,7 @@ export function VietmapMap({ state, onFailure, onSelectVenue }: {
     return () => {
       observer.disconnect();
       events.abort();
+      originPins.current.clear();
       venuePins.current.clear();
       map.off('moveend', separateVenues);
       markers.forEach(({ marker }) => marker.remove());
@@ -172,10 +278,265 @@ export function VietmapMap({ state, onFailure, onSelectVenue }: {
     });
   }, [city, runtime, origins, venues, selectedVenueId]);
 
+  useEffect(() => {
+    if (!runtime) return;
+    const { sdk, map } = runtime;
+    map.getSource(routeSourceId)?.setData(emptyRoutes);
+    setActiveOriginId(null);
+    setRouteResults([]);
+
+    if (!routeVenue || origins.length === 0) {
+      setRouteStatus(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setRouteStatus({
+      kind: 'loading',
+      venueLabel: routeVenueLabel,
+      venueName: routeVenue.name,
+      measured: 0,
+      total: origins.length,
+    });
+
+    void fetch(routeEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        origins: origins.map(({ id, lat, lng }) => ({ id, lat, lng })),
+        destination: { lat: routeVenue.lat, lng: routeVenue.lng },
+      }),
+    }).then(async (response) => {
+      if (!response.ok) throw new Error('Routes unavailable');
+      return response.json() as Promise<{
+        results?: {
+          id: string;
+          metrics: { distanceMeters: number; durationMillis: number; coordinates?: [number, number][] } | null;
+        }[];
+      }>;
+    }).then((data) => {
+      if (controller.signal.aborted) return;
+      const byOriginId = new Map((data.results ?? []).map((item) => [item.id, item.metrics]));
+      const nextResults: MeasuredVenueRoute[] = [];
+      origins.forEach((origin, index) => {
+        const metrics = byOriginId.get(origin.id);
+        if (!metrics || !Number.isFinite(metrics.distanceMeters)) return;
+        const durationMillis = Number.isFinite(metrics.durationMillis) && metrics.durationMillis >= 0
+          ? metrics.durationMillis
+          : 0;
+        nextResults.push({
+          originId: origin.id,
+          originIndex: index + 1,
+          originLabel: origin.label,
+          color: routePalette[index % routePalette.length],
+          distanceMeters: metrics.distanceMeters,
+          durationMillis,
+          coordinates: Array.isArray(metrics.coordinates) ? metrics.coordinates : [],
+        });
+      });
+
+      const featureCollection: RouteFeatures = {
+        type: 'FeatureCollection',
+        features: nextResults
+          .filter((route) => route.coordinates.length >= 2)
+          .map((route) => ({
+            type: 'Feature',
+            properties: { originId: route.originId, color: route.color },
+            geometry: { type: 'LineString', coordinates: route.coordinates },
+          })),
+      };
+      map.getSource(routeSourceId)?.setData(featureCollection);
+
+      const element = target.current;
+      if (element?.clientWidth && element.clientHeight && nextResults.length > 0) {
+        const bounds = new sdk.LngLatBounds();
+        origins.forEach((origin) => bounds.extend([origin.lng, origin.lat]));
+        bounds.extend([routeVenue.lng, routeVenue.lat]);
+        nextResults.forEach((route) => route.coordinates.forEach((coord) => bounds.extend(coord)));
+        map.fitBounds(bounds, { padding: 56, maxZoom: 16, duration: 0 });
+      }
+
+      setRouteResults(nextResults);
+      setRouteStatus({
+        kind: nextResults.length === origins.length
+          ? 'ready'
+          : nextResults.length > 0 ? 'partial' : 'error',
+        venueLabel: routeVenueLabel,
+        venueName: routeVenue.name,
+        measured: nextResults.length,
+        total: origins.length,
+      });
+    }).catch(() => {
+      if (controller.signal.aborted) return;
+      map.getSource(routeSourceId)?.setData(emptyRoutes);
+      setRouteResults([]);
+      setRouteStatus({
+        kind: 'error',
+        venueLabel: routeVenueLabel,
+        venueName: routeVenue.name,
+        measured: 0,
+        total: origins.length,
+      });
+    });
+
+    return () => {
+      controller.abort();
+      map.getSource(routeSourceId)?.setData(emptyRoutes);
+    };
+  }, [runtime, routeVenue, routeVenueLabel, origins]);
+
+  useEffect(() => {
+    if (!runtime || !routeVenue || routeResults.length === 0) return;
+    const { sdk, map } = runtime;
+    const originById = new Map(origins.map((origin) => [origin.id, origin]));
+    const events = new AbortController();
+    const offsets: [number, number][] = [[0, 0], [0, -36], [0, 36], [72, 0], [-72, 0], [0, -72], [0, 72]];
+
+    const labelRecords = routeResults.flatMap((route) => {
+      const origin = originById.get(route.originId);
+      if (!origin) return [];
+      const km = formatRouteDistance(route.distanceMeters);
+      const eta = formatRouteEta(route.durationMillis);
+      const anchorCoord = polylineMidpoint(route.coordinates, origin, routeVenue, 0.5);
+
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'vietmap-route-label';
+      button.setAttribute('aria-pressed', 'false');
+      button.setAttribute(
+        'aria-label',
+        `Tuyến mốc ${route.originIndex} (${route.originLabel}) đến ${routeVenue.name}: ${km}, ${eta}`,
+      );
+
+      const pill = document.createElement('span');
+      pill.className = 'vietmap-route-label__pill';
+
+      const idxSpan = document.createElement('span');
+      idxSpan.className = 'vietmap-route-label__index num';
+      idxSpan.style.background = route.color;
+      idxSpan.textContent = String(route.originIndex);
+
+      const textSpan = document.createElement('span');
+      textSpan.className = 'vietmap-route-label__text num';
+      textSpan.textContent = `${km} · ${eta}`;
+
+      pill.append(idxSpan, textSpan);
+      button.append(pill);
+
+      routeLabelEls.current.set(route.originId, button);
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        setActiveOriginId((current) => (current === route.originId ? null : route.originId));
+      }, { signal: events.signal });
+
+      const marker = new sdk.Marker({ element: button, anchor: 'center' })
+        .setLngLat(anchorCoord)
+        .addTo(map);
+      return [{ marker, anchorCoord }];
+    });
+
+    function separateRouteLabels() {
+      const used: { x: number; y: number }[] = [];
+      for (const { marker, anchorCoord } of labelRecords) {
+        const { x, y } = map.project(anchorCoord);
+        const offset = offsets.find(([dx, dy]) => used.every((other) =>
+          Math.abs(x + dx - other.x) >= 92 || Math.abs(y + dy - other.y) >= 34)) ?? offsets[0];
+        used.push({ x: x + offset[0], y: y + offset[1] });
+        marker.setOffset(offset);
+      }
+    }
+
+    map.on('moveend', separateRouteLabels);
+    separateRouteLabels();
+
+    const handleLayerClick = (event: { features?: { properties?: { originId?: string } }[] }) => {
+      const clickedId = event.features?.[0]?.properties?.originId;
+      if (clickedId) setActiveOriginId((current) => (current === clickedId ? null : clickedId));
+    };
+    const handleLayerEnter = () => {
+      const canvas = map.getCanvas?.();
+      if (canvas) canvas.style.cursor = 'pointer';
+    };
+    const handleLayerLeave = () => {
+      const canvas = map.getCanvas?.();
+      if (canvas) canvas.style.cursor = '';
+    };
+
+    try {
+      map.on('click', routeLineLayerId, handleLayerClick);
+      map.on('mouseenter', routeLineLayerId, handleLayerEnter);
+      map.on('mouseleave', routeLineLayerId, handleLayerLeave);
+    } catch {
+      // Ignore if SDK instance omits layer-scoped event delegation.
+    }
+
+    return () => {
+      events.abort();
+      routeLabelEls.current.clear();
+      map.off('moveend', separateRouteLabels);
+      try {
+        map.off('click', routeLineLayerId, handleLayerClick);
+        map.off('mouseenter', routeLineLayerId, handleLayerEnter);
+        map.off('mouseleave', routeLineLayerId, handleLayerLeave);
+      } catch {
+        // Ignore cleanup failure.
+      }
+      labelRecords.forEach(({ marker }) => marker.remove());
+    };
+  }, [runtime, routeResults, routeVenue, origins]);
+
+  useEffect(() => {
+    if (!runtime) return;
+    const { map } = runtime;
+    const focused = activeOriginId !== null && routeResults.some((route) => route.originId === activeOriginId);
+    try {
+      if (focused && activeOriginId) {
+        map.setPaintProperty(routeLineLayerId, 'line-width', ['case', ['==', ['get', 'originId'], activeOriginId], 6.5, 3.5]);
+        map.setPaintProperty(routeLineLayerId, 'line-opacity', ['case', ['==', ['get', 'originId'], activeOriginId], 1, 0.28]);
+        map.setPaintProperty(routeCasingLayerId, 'line-width', ['case', ['==', ['get', 'originId'], activeOriginId], 9, 5]);
+        map.setPaintProperty(routeCasingLayerId, 'line-opacity', ['case', ['==', ['get', 'originId'], activeOriginId], 0.95, 0.25]);
+      } else {
+        map.setPaintProperty(routeLineLayerId, 'line-width', 4.5);
+        map.setPaintProperty(routeLineLayerId, 'line-opacity', 0.92);
+        map.setPaintProperty(routeCasingLayerId, 'line-width', 7);
+        map.setPaintProperty(routeCasingLayerId, 'line-opacity', 0.85);
+      }
+    } catch {
+      // Ignore style paint errors when layer is absent.
+    }
+
+    routeLabelEls.current.forEach((button, originId) => {
+      const isActive = focused && originId === activeOriginId;
+      button.classList.toggle('is-active', isActive);
+      button.classList.toggle('is-dimmed', focused && !isActive);
+      button.setAttribute('aria-pressed', String(isActive));
+    });
+
+    originPins.current.forEach((pin, originId) => {
+      pin.classList.toggle('is-selected', focused && originId === activeOriginId);
+    });
+  }, [runtime, activeOriginId, routeResults]);
+
   return (
     <>
       <div className="vietmap-map-canvas" ref={target} aria-label="Bản đồ đường phố VIETMAP" />
       {!runtime && <p className="google-map-live__status" role="status">Đang mở bản đồ VIETMAP…</p>}
+      {runtime && routeStatus && (
+        <div className="vietmap-route-status" role="status">
+          <span>
+            {routeStatus.kind === 'loading' && `Đang đo tuyến đến ${routeStatus.venueLabel}…`}
+            {routeStatus.kind === 'ready' && `Tuyến đến ${routeStatus.venueLabel} · ${routeStatus.venueName}`}
+            {routeStatus.kind === 'partial' && `Đã đo ${routeStatus.measured}/${routeStatus.total} tuyến đến ${routeStatus.venueLabel}`}
+            {routeStatus.kind === 'error' && `Chưa đo được tuyến đến ${routeStatus.venueLabel}`}
+          </span>
+          {activeOriginId && routeResults.length > 1 && (
+            <button type="button" className="vietmap-route-reset" onClick={() => setActiveOriginId(null)}>
+              Hiện cả {routeResults.length} tuyến
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
 }
