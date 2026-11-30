@@ -1,6 +1,10 @@
 const paths = {
   brand: <><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /><path d="M12 2v5m0 10v5M2 12h5m10 0h5" /></>,
   pin: <><path d="M20 10c0 5-8 11-8 11s-8-6-8-11a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>,
+  swap: <path d="M3 8h16l-4-4m6 12H5l4 4" />,
+  map: <><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2V5Z" /><path d="M9 3v15m6-12v15" /></>,
+  arrow: <path d="M4 12h15m-6-6 6 6-6 6" />,
+  down: <path d="M12 4v15m-6-6 6 6 6-6" />,
   search: <><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,

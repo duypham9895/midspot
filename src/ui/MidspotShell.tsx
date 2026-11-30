@@ -30,6 +30,7 @@ function isHttpUrl(value: string) {
 
 export function MidspotShell({ state, actions, previewEstimate }: MidspotShellProps) {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+  const [allPresetsVisible, setAllPresetsVisible] = useState(false);
   const [routeSelection, setRouteSelection] = useState<{
     id: string; origins: MidspotViewState['origins']; venues: MidspotViewState['venues'];
   }>();
@@ -41,6 +42,8 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
   const keyInput = useRef<HTMLInputElement>(null);
   const dialogOpener = useRef<HTMLButtonElement>(null);
   const initialOpener = useRef<HTMLButtonElement>(null);
+  const searchRequested = useRef(false);
+  const hasResults = state.venues.length > 0 && state.status !== 'loading';
   const loading = state.status === 'loading';
   const atLimit = state.origins.length >= LIMITS.MAX_ORIGINS;
   const cityName = state.city === 'hcmc' ? 'TP.HCM' : 'Hà Nội';
@@ -67,6 +70,15 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
   useEffect(() => {
     if (useGoogleMap) setStartedGoogleMap(true);
   }, [useGoogleMap]);
+
+  // Only move focus after an explicit search. Editing an origin or a filter keeps focus in the form.
+  useEffect(() => {
+    if (!searchRequested.current || loading) return;
+    const destination = hasResults ? 'results-title' : 'search-feedback';
+    const heading = document.getElementById(destination);
+    if (heading) heading.focus();
+    searchRequested.current = false;
+  }, [state, hasResults, loading]);
 
   function selectVenue(id: string | null) {
     actions.onSelectVenue(id);
@@ -109,72 +121,57 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
               actions.onTypeAutocomplete('');
               actions.onSelectCity(state.city === 'hcmc' ? 'hanoi' : 'hcmc');
             }}>
-            {cityName} <Icon name="chevron" />
+            {cityName} <Icon name="swap" />
           </button>
           <button type="button" className="icon-button" aria-label={theme === 'dark' ? 'Đổi sang giao diện sáng' : 'Đổi sang giao diện tối'}
             title={theme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối'} onClick={toggleTheme}>
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
           </button>
           <button ref={initialOpener} type="button" className="key-button" data-testid={ids.byokToggleBtn} aria-haspopup="dialog"
+            aria-label={state.hasByokKey ? 'Quản lý API key riêng' : 'Dùng API key riêng'}
             data-active={state.hasByokKey} onClick={(event) => openKeyDialog(event.currentTarget)}>
-            <Icon name="key" /> BYOK
+            <Icon name="key" /><span>Key riêng</span>
           </button>
         </div>
       </header>
 
-      <button type="button" className="sheet-toggle" aria-expanded={!state.mobileSheetExpanded}
-        aria-controls="midspot-map" onClick={() => actions.onToggleMobileSheet(!state.mobileSheetExpanded)}>
-        {state.mobileSheetExpanded ? 'Hiện bản đồ' : 'Ẩn bản đồ'} <Icon name="chevron" />
-      </button>
+      <div id="midspot-map" className="map-region">
+        <MapStage state={state} embedUrl={embedUrl} useGoogleMap={useGoogleMap} useVietmap={useVietmap}
+          keepGoogleMap={!googleFailed && (startedGoogleMap || useGoogleMap)}
+          onGoogleFailure={() => setGoogleFailed(true)} onVietmapFailure={() => setVietmapFailed(true)}
+          routeVenue={routeVenue} onSelectVenue={selectVenue} />
+      </div>
+
+      <div className="map-toolbar">
+        <div className="map-place"><Icon name="map" /><span>Bản đồ <strong>{cityName}</strong></span></div>
+        <p className="map-toolbar-status" role="status">
+          {useVietmap ? 'VIETMAP' : vietmapFailed ? 'VIETMAP chưa tải được · Google Maps' : 'Google Maps'}
+        </p>
+        {useVietmap && (
+          <ul className="vietmap-pin-legend" aria-label="Chú giải ghim">
+            <li><span className="legend-origin num" aria-hidden="true">1</span> Mốc xuất phát</li>
+            {state.venues.length > 0 && <li><span className="legend-venue" aria-hidden="true">Q1</span> Quán gợi ý</li>}
+          </ul>
+        )}
+        <button type="button" className="sheet-toggle" aria-expanded={!state.mobileSheetExpanded}
+          aria-controls="midspot-map" onClick={() => actions.onToggleMobileSheet(!state.mobileSheetExpanded)}>
+          {state.mobileSheetExpanded ? 'Hiện bản đồ' : 'Ẩn bản đồ'} <Icon name="chevron" />
+        </button>
+      </div>
 
       <section className="panel" aria-label="Tìm điểm hẹn">
         <div className="panel-inner flow">
+          <div className="planner-intro">
+            <h1>Tìm điểm hẹn ở giữa</h1>
+            <p id="origin-help">Chọn {LIMITS.MIN_ORIGINS}–{LIMITS.MAX_ORIGINS} mốc công cộng gần mỗi người.</p>
+            {hasResults && <a className="results-shortcut" href="#results-title">
+              Xem {state.venues.slice(0, LIMITS.MAX_VENUES_PER_SEARCH).length} địa điểm gợi ý <Icon name="down" />
+            </a>}
+          </div>
           <section className="origin-section flow" aria-labelledby="origin-heading">
             <div className="section-head">
-              <h1 id="origin-heading">Tìm điểm hẹn ở giữa</h1>
-              <span className="origin-count num" aria-label={`${state.origins.length} trên ${LIMITS.MAX_ORIGINS} mốc`}>{state.origins.length}/{LIMITS.MAX_ORIGINS}</span>
-            </div>
-            <p className="muted">Chọn quận, giao lộ hoặc mốc gần bạn — không cần nhập địa chỉ nhà riêng.</p>
-            <div className="origin-picker flow">
-              <label className="field-search">
-                <Icon name="search" />
-                <span className="sr-only">Tìm mốc hoặc dán link Google Maps</span>
-                <input data-testid={ids.originInput} placeholder="Tìm mốc hoặc dán link Maps" type="text"
-                  autoComplete="off" value={state.autocompleteQuery} disabled={atLimit}
-                  onChange={(event) => actions.onTypeAutocomplete(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' && !event.nativeEvent.isComposing) submitMapsUrl(event.currentTarget.value);
-                  }}
-                  onPaste={(event) => {
-                    const pasted = event.clipboardData.getData('text');
-                    if (!isHttpUrl(pasted)) return;
-                    event.preventDefault();
-                    submitMapsUrl(pasted);
-                  }} />
-              </label>
-              {!atLimit && state.autocompleteSuggestions.length > 0 && (
-                <ul className="suggestions" aria-label="Gợi ý mốc xuất phát">
-                  {state.autocompleteSuggestions.map((origin) => (
-                    <li key={origin.id}>
-                      <button type="button" disabled={state.origins.some(({ id }) => id === origin.id)}
-                        onClick={() => actions.onSelectSuggestion(origin)}>
-                        <Icon name="pin" /> <span>{origin.label}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <div className="rail" aria-label="Gợi ý chọn nhanh">
-              {CURATED_PRESETS[state.city].map((preset) => {
-                const chosen = state.origins.some(({ id }) => id === preset.id);
-                return (
-                  <button key={preset.id} type="button" className="pill preset" aria-pressed={chosen}
-                    disabled={chosen || atLimit} onClick={() => actions.onAddOriginPreset(preset.id)}>
-                    <Icon name={chosen ? 'check' : 'plus'} /> {preset.label}
-                  </button>
-                );
-              })}
+              <h2 id="origin-heading"><label htmlFor="origin-search">Mốc xuất phát</label></h2>
+              <span className="origin-count num">{state.origins.length}/{LIMITS.MAX_ORIGINS} mốc</span>
             </div>
             {state.origins.length > 0 && (
               <ol className="origin-list" aria-label="Mốc đã chọn">
@@ -190,39 +187,97 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
                 ))}
               </ol>
             )}
+            <div className="origin-picker flow">
+              <div className="field-search">
+                <Icon name="search" />
+                <input id="origin-search" aria-describedby="origin-help" data-testid={ids.originInput} placeholder="Tìm mốc hoặc dán link Maps" type="text"
+                  autoComplete="off" value={state.autocompleteQuery} disabled={atLimit}
+                  onChange={(event) => actions.onTypeAutocomplete(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !event.nativeEvent.isComposing) submitMapsUrl(event.currentTarget.value);
+                  }}
+                  onPaste={(event) => {
+                    const pasted = event.clipboardData.getData('text');
+                    if (!isHttpUrl(pasted)) return;
+                    event.preventDefault();
+                    submitMapsUrl(pasted);
+                  }} />
+              </div>
+              {!atLimit && state.autocompleteSuggestions.length > 0 && (
+                <ul className="suggestions" aria-label="Gợi ý mốc xuất phát">
+                  {state.autocompleteSuggestions.map((origin) => (
+                    <li key={origin.id}>
+                      <button type="button" disabled={state.origins.some(({ id }) => id === origin.id)}
+                        onClick={() => actions.onSelectSuggestion(origin)}>
+                        <Icon name="pin" /> <span>{origin.label}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="quick-picks">
+              <div className="quick-head">
+                <h3>Mốc gợi ý</h3>
+                <button type="button" className="preset-disclosure" aria-controls="preset-options" aria-expanded={allPresetsVisible}
+                  onClick={() => setAllPresetsVisible(!allPresetsVisible)}>
+                  {allPresetsVisible ? 'Thu gọn' : `Xem cả ${CURATED_PRESETS[state.city].length} mốc`} <Icon name="chevron" />
+                </button>
+              </div>
+              <div id="preset-options" className="rail preset-rail" data-expanded={allPresetsVisible} aria-label="Gợi ý chọn nhanh">
+                {CURATED_PRESETS[state.city].map((preset) => {
+                  const chosen = state.origins.some(({ id }) => id === preset.id);
+                  return (
+                    <button key={preset.id} type="button" className="pill preset" aria-pressed={chosen}
+                      disabled={chosen || atLimit} onClick={() => actions.onAddOriginPreset(preset.id)}>
+                      <Icon name={chosen ? 'check' : 'plus'} /> {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </section>
 
           <section className="category-section flow" aria-labelledby="category-heading">
             <h2 id="category-heading">Loại địa điểm</h2>
-            <div className="rail" aria-label="Loại địa điểm">
+            <div className="rail category-rail" aria-label="Loại địa điểm">
               {PLACE_CATEGORIES.map((category) => (
                 <button type="button" key={category.id} className="pill category"
                   data-testid={`${ids.categoryPillPrefix}${category.id}`} aria-pressed={state.selectedCategory === category.id}
                   onClick={() => actions.onSelectCategory(category.id)}>
-                  <Icon name={categoryIcons[category.id]} /> {category.labelVi}
+                  <Icon name={state.selectedCategory === category.id ? 'check' : categoryIcons[category.id]} /> {category.labelVi}
                 </button>
               ))}
             </div>
             {state.selectedCategory === 'custom' && (
-              <input className="field" aria-label="Từ khoá địa điểm" placeholder="Ví dụ: Bún bò"
-                value={state.customQuery} onChange={(event) => actions.onChangeCustomQuery(event.target.value)} />
+              <label className="custom-field">Từ khoá địa điểm
+                <input className="field" placeholder="Ví dụ: Bún bò" value={state.customQuery}
+                  onChange={(event) => actions.onChangeCustomQuery(event.target.value)} />
+              </label>
             )}
           </section>
-          <button type="button" className="button button-primary" data-testid={ids.findMidpointBtn}
-            disabled={state.origins.length < LIMITS.MIN_ORIGINS || loading} aria-busy={loading}
-            onClick={() => {
-              setEmbedForError(null);
-              actions.onSearchMidpoint();
-            }}>
-            {loading ? <span className="spinner" aria-hidden="true" /> : <Icon name="search" />}
-            {loading ? 'Đang tìm điểm hẹn…' : 'Tìm điểm hẹn'}
-          </button>
+          <div className="search-action">
+            {state.origins.length < LIMITS.MIN_ORIGINS && <p id="origin-minimum" className="field-hint">
+              Chọn thêm {LIMITS.MIN_ORIGINS - state.origins.length} mốc để tìm điểm hẹn.
+            </p>}
+            <button type="button" className="button button-primary find-button" data-testid={ids.findMidpointBtn}
+              aria-describedby={state.origins.length < LIMITS.MIN_ORIGINS ? 'origin-minimum' : undefined}
+              disabled={state.origins.length < LIMITS.MIN_ORIGINS || loading} aria-busy={loading}
+              onClick={() => {
+                setEmbedForError(null);
+                searchRequested.current = true;
+                actions.onSearchMidpoint();
+              }}>
+              <span>{loading ? 'Đang tìm điểm hẹn…' : 'Tìm điểm hẹn'}</span>
+              {loading ? <span className="spinner" aria-hidden="true" /> : <Icon name="arrow" />}
+            </button>
+          </div>
           {loading && <div className="loading-preview flow" role="status">
             <span>Đang so sánh thời gian di chuyển</span>
             <div aria-hidden="true" /><div aria-hidden="true" />
           </div>}
           {state.status === 'empty' && <div className="notice flow" role="status" data-testid={ids.emptyState}>
-            <h2><Icon name="search" /> Chưa có địa điểm phù hợp</h2>
+            <h2 id="search-feedback" tabIndex={-1}><Icon name="search" /> Chưa có địa điểm phù hợp</h2>
             {previewEstimate && state.midpoint ? (
               <>
                 <p>Chưa có địa điểm mẫu cho bộ lọc này. Tâm điểm hẹn đã được cập nhật.</p>
@@ -231,20 +286,21 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
             ) : <p>Thử đổi loại địa điểm để tìm quanh {state.midpoint?.zoneLabel ?? 'vùng hẹn'}.</p>}
           </div>}
           {state.status === 'error' && state.error && <div className="notice notice-error flow" data-testid={ids.errorState}>
-            <h2><Icon name="alert" /> Chưa tìm được điểm hẹn</h2>
+            <h2 id="search-feedback" tabIndex={-1}><Icon name="alert" /> Chưa tìm được điểm hẹn</h2>
             <p role="alert">{state.error.messageVi}</p>
             {state.error.recoverableToEmbed && (recovering
               ? <a className="button" href={searchUrl.href} target="_blank" rel="noreferrer">Mở Google Maps <Icon name="external" /></a>
               : <button type="button" className="button" onClick={() => setEmbedForError(state.error)}>Xem bản đồ Google Maps</button>)}
           </div>}
           {state.status === 'quota_fallback' && <div className="notice notice-quota flow" data-testid={ids.quotaFallbackBanner}>
-            <h2><Icon name="clock" /> Đã hết lượt tìm miễn phí hôm nay</h2>
-            <p>Midspot đã chuyển sang Google Maps Embed ($0).</p>
+            <h2 id="search-feedback" tabIndex={-1}><Icon name="clock" /> Đã hết lượt tìm miễn phí hôm nay</h2>
+            <p>Bạn vẫn có thể tìm quanh vùng hẹn bằng Google Maps miễn phí.</p>
             <div className="notice-actions">
               <a className="button" href={searchUrl.href} target="_blank" rel="noreferrer">Mở Google Maps <Icon name="external" /></a>
               <button className="button" type="button" onClick={(event) => openKeyDialog(event.currentTarget)}>Dùng key riêng</button>
             </div>
           </div>}
+          <VenueResults state={state} actions={{ ...actions, onSelectVenue: selectVenue }} previewEstimate={previewEstimate} />
           {previewCenter && (
             <section className="notice flow" aria-label="Tâm điểm hẹn ước tính">
               <p role="status"><strong>{state.origins.length} mốc · {categoryLabel}</strong>
@@ -260,7 +316,6 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
                   ))}
                 </ol>
               </details>
-              {state.venues.length > 0 && <p className="muted">Danh sách quán là dữ liệu mẫu. Km và phút trong thẻ là ước tính, chưa đo theo đường đi.</p>}
             </section>
           )}
           {(!useGoogleMap || !meetingRoutesEnabled) && state.midpoint && state.origins.length >= LIMITS.MIN_ORIGINS && (
@@ -268,30 +323,8 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
               key={JSON.stringify([state.midpoint.lat, state.midpoint.lng, state.origins.map(({ id, lat, lng }) => [id, lat, lng])])}
               origins={state.origins} midpoint={state.midpoint} />
           )}
-          <VenueResults state={state} actions={{ ...actions, onSelectVenue: selectVenue }} />
         </div>
       </section>
-
-      <div id="midspot-map" className="map-region">
-        <div className="map-toolbar">
-          <p className="map-toolbar-status" role="status">
-            {useVietmap ? 'Bản đồ VIETMAP'
-              : vietmapFailed ? 'VIETMAP chưa tải được. Đang xem Google Maps.'
-                : !hasVietmapTilemapKey ? 'Đang xem Google Maps · Bản đồ VIETMAP cần Tilemap key'
-                  : 'Đang xem Google Maps'}
-          </p>
-          {useVietmap && (
-            <ul className="vietmap-pin-legend" aria-label="Chú giải ghim">
-              <li><span className="legend-origin num" aria-hidden="true">1</span> Mốc xuất phát</li>
-              {state.venues.length > 0 && <li><span className="legend-venue" aria-hidden="true">Q1</span> Quán gợi ý</li>}
-            </ul>
-          )}
-        </div>
-        <MapStage state={state} embedUrl={embedUrl} useGoogleMap={useGoogleMap} useVietmap={useVietmap}
-          keepGoogleMap={!googleFailed && (startedGoogleMap || useGoogleMap)}
-          onGoogleFailure={() => setGoogleFailed(true)} onVietmapFailure={() => setVietmapFailed(true)}
-          routeVenue={routeVenue} onSelectVenue={selectVenue} />
-      </div>
 
       <dialog ref={dialog} className="key-dialog" aria-labelledby="key-heading" onClose={() => {
         if (keyInput.current) keyInput.current.value = '';

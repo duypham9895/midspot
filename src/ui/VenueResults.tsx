@@ -4,7 +4,15 @@ import { Icon } from './Icon';
 
 const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 
-export function VenueResults({ state, actions }: { state: MidspotViewState; actions: MidspotActions }) {
+export function VenueResults({
+  state,
+  actions,
+  previewEstimate = false,
+}: {
+  state: MidspotViewState;
+  actions: MidspotActions;
+  previewEstimate?: boolean;
+}) {
   const [copyMode, setCopyMode] = useState<'clipboard' | 'manual_fallback' | null>(null);
   const copyInput = useRef<HTMLTextAreaElement>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
@@ -23,7 +31,7 @@ export function VenueResults({ state, actions }: { state: MidspotViewState; acti
   return (
     <section className="results flow" aria-labelledby="results-title">
       <div className="section-head">
-        <h2 id="results-title">Gợi ý điểm hẹn</h2>
+        <h2 id="results-title" tabIndex={-1}>Gợi ý điểm hẹn</h2>
         <span className="muted num">{venues.length} địa điểm</span>
       </div>
       {state.midpoint && <p className="results-zone"><Icon name="pin" /> {state.midpoint.zoneLabel}</p>}
@@ -31,15 +39,18 @@ export function VenueResults({ state, actions }: { state: MidspotViewState; acti
         <button type="button" className="button" data-testid={ids.exactEtaBtn}
           disabled={state.isExactEtaLoading} onClick={actions.onCheckExactEta}>
           <Icon name={state.exactEtaUsed ? 'check' : 'clock'} />
-          {state.isExactEtaLoading ? 'Đang đo…' : 'Đo ETA chính xác'}
+          {state.isExactEtaLoading ? 'Đang đo…' : 'Đo thời gian đi'}
         </button>
         <button type="button" className="button button-accent" data-testid={ids.copyZaloBtn}
           ref={copyButton} onClick={async () => setCopyMode(await actions.onCopyZaloSummary())}>
-          <Icon name="copy" /> Copy thẻ gửi nhóm
+          <Icon name="copy" /> Sao chép gửi nhóm
         </button>
       </div>
       {state.exactEtaReducedFromCount !== null && (
         <p className="muted num">Đo đại diện 5/{state.exactEtaReducedFromCount} mốc biên</p>
+      )}
+      {previewEstimate && (
+        <p className="result-sample-note">Địa điểm mẫu · Thời gian và khoảng cách ước tính theo đường chim bay.</p>
       )}
       <div className="sr-only" role="status">
         {copyMode === 'clipboard' && 'Đã copy thẻ kèo gửi Zalo'}
@@ -68,6 +79,7 @@ export function VenueResults({ state, actions }: { state: MidspotViewState; acti
                 onClick={() => actions.onSelectVenue(venue.placeId)}>
                 <span className="venue-rank num" aria-hidden="true">{index + 1}</span>
                 <span>
+                  {selected && <span className="venue-kicker">Đang chọn</span>}
                   <strong>{venue.name}</strong>
                   <span className="venue-address">{venue.shortAddress}</span>
                 </span>
@@ -83,13 +95,22 @@ export function VenueResults({ state, actions }: { state: MidspotViewState; acti
                   {extras.isOpenNow !== undefined && <span>{extras.isOpenNow ? 'Đang mở cửa' : 'Đang đóng cửa'}</span>}
                 </p>
               )}
-              <p className="fairness num">Xa nhất {venue.maxMinutes} phút <span aria-hidden="true">·</span> Chênh {venue.spreadMinutes} phút</p>
+              <dl className="fairness">
+                <div>
+                  <dt>Đi lâu nhất</dt>
+                  <dd className="num">{number.format(venue.maxMinutes)} <span>phút</span></dd>
+                </div>
+                <div>
+                  <dt>Chênh lệch</dt>
+                  <dd className="num">{number.format(venue.spreadMinutes)} <span>phút</span></dd>
+                </div>
+              </dl>
               <details className="venue-eta" open={selected}>
-                <summary>Thời gian từng mốc</summary>
+                <summary>So sánh thời gian từng mốc</summary>
                 <ul className="eta-list" data-testid={ids.etaBreakdown} aria-label="Thời gian và khoảng cách từng mốc">
                   {venue.etas.map((eta) => (
                     <li key={eta.originId} data-longest={eta.durationMinutes === longest}>
-                      <span>{eta.originLabel}{eta.durationMinutes === longest && <small>Xa nhất</small>}</span>
+                      <span>{eta.originLabel}{eta.durationMinutes === longest && <small>Đi lâu nhất</small>}</span>
                       <span className="num eta-value">{number.format(eta.durationMinutes)} phút · {number.format(eta.distanceKm)} km</span>
                       <span className="eta-track" aria-hidden="true">
                         <span style={{ inlineSize: `${(eta.durationMinutes / etaScale) * 100}%` }} />
