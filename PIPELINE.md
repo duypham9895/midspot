@@ -1,6 +1,6 @@
 ---
 slug: midspot
-pointer: 05-launch
+pointer: 06-iterate
 created: 2026-11-29
 ---
 
@@ -15,8 +15,8 @@ created: 2026-11-29
 | S2 | Design | pass | `gates/02-design/` — direction · tokens · mockup · a11y · ui-states · microcopy | 2026-11-30 |
 | S3 | Build | pass | `gates/03-build/SLICE-LOG.md` + commit `feat:` + `licences.json` | 2026-11-30 |
 | S4 | QA | pass | `gates/04-qa/VERIFICATION.md` · `REVIEW.md` · `EVENT-VERIFICATION.md` | 2026-11-30 |
-| S5 | Launch | in-progress | `gates/05-launch/LAUNCH-READINESS.md` · `POSITIONING.md` · đường gỡ | |
-| S6 | Iterate | pending | `gates/06-iterate/TRIAGE.md` · `READOUT.md` | |
+| S5 | Launch | pass | `gates/05-launch/LAUNCH-READINESS.md` · `POSITIONING.md` · đường gỡ | 2026-11-30 |
+| S6 | Iterate | in-progress | `gates/06-iterate/TRIAGE.md` · `READOUT.md` | |
 
 Trạng thái hợp lệ: `pending` · `in-progress` · `pass` · `fail` · `waived` · `N/A — because <lý do>`
 
@@ -39,3 +39,4 @@ Bảng định tuyến đầy đủ — phòng ban nào vào, gọi lệnh gì: 
 | 2026-11-30 | APPROVE 02-design | Duy duyệt S2 Design (/vibe-approve midspot 02-design), đẩy con trỏ sang 03-build (Phương án A + bỏ BYOK) |
 | 2026-11-30 | APPROVE 03-build | Duy duyệt S3 Build (/vibe-approve midspot 03-build), đẩy con trỏ sang 04-qa (PR #4 đã gộp vào main, 28/28 unit tests + Playwright smoke pass) |
 | 2026-11-30 | APPROVE 04-qa | Duy duyệt S4 QA (/vibe-approve midspot 04-qa), đẩy con trỏ sang 05-launch (PR #6 đã gộp vào main, 31/31 unit tests + 16/16 Playwright + /v1/pulse pass) |
+| 2026-11-30 | APPROVE 05-launch | Duy duyệt S5 Launch (/vibe-approve midspot 05-launch), đẩy con trỏ sang 06-iterate (PR #8 đã gộp vào main, Mức 0 LAUNCH-READINESS + POSITIONING pass) |
