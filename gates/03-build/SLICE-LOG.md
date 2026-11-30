@@ -23,7 +23,22 @@ owners: SWE + PM
 - **AC đã phủ & kiểm thử (`14/14` pass):** `AC-01`, `AC-04`, `AC-05`, `AC-06`, `AC-10`, `AC-11`, `AC-13` (và bảo toàn `tests/contract.test.mjs`).
 - **Giấy phép & phụ thuộc:** `0` thư viện ngoài mới (`legal/licences.json` giữ nguyên).
 
+## Slice 2 — Edge Proxy (`worker/*`) & Client Adapters (`src/adapters/*`) — PASS (2026-11-30)
+
+- **Phạm vi:** Dựng `wrangler.jsonc`, Cloudflare Worker proxy (`worker/*`) bảo vệ key Google phía server, client adapters (`src/adapters/*`), cập nhật `tsconfig.json` / `.env.example`, và viết unit test (`tests/worker.test.mjs`, `tests/adapters.test.mjs`).
+- **File đã tạo / cập nhật:**
+  - `wrangler.jsonc` (khai báo Workers Logs + Traces, `MY_RATE_LIMITER`, Analytics Engine `PULSE_AE`, SPA assets `./dist`, `TURNSTILE_HOSTNAMES`)
+  - `worker/types.ts` (khai báo structural bindings và DI cho test, ghi chú `wrangler types`)
+  - `worker/turnstile.ts` (`verifyTurnstileToken` fail-closed cho action & hostname allowlist)
+  - `worker/googleProxy.ts` (`handleAutocomplete`, `handlePlacePoint`, `handlePlacesSearch` khoá Pro `FieldMask`, `handleExactEta` kẹp `<= 5 x 4 = 20`, fallback `429 QUOTA_EXCEEDED` / `Maps Embed`, `Cache-Control: no-store`)
+  - `worker/pulse.ts` (`handlePulseRequest` trên `POST /v1/pulse`, lọc PII theo allowlist từng event, ghi `PULSE_AE`)
+  - `worker/index.ts` (`handleWorkerRequest`, hash IP theo ngày UTC, rate limit, chặn path `/collect` / `/track` / `/event` -> `404`, structured JSON logging)
+  - `src/adapters/workerClient.ts`, `src/adapters/autocompleteAdapter.ts` (debounce `400ms`, `< 3` ký tự chỉ lọc nội bộ, giữ & xoay `sessionToken` UUID), `src/adapters/pulseTracker.ts` (gom trong bộ nhớ, gửi `keepalive` khi `visibilitychange -> hidden`)
+  - `tsconfig.json` (gồm `["src", "worker"]`), `.env.example` (thêm placeholder public `VITE_GOOGLE_MAPS_API_KEY`, `VITE_TURNSTILE_SITE_KEY`)
+  - `tests/worker.test.mjs`, `tests/adapters.test.mjs`
+- **AC đã phủ & kiểm thử (`23/23` pass):** `AC-02`, `AC-03`, `AC-05`, `AC-06`, `AC-07`, `AC-08`, `AC-10`, `AC-13`, `AC-16`.
+- **Giấy phép & phụ thuộc:** `0` thư viện ngoài mới (`legal/licences.json` giữ nguyên).
+
 ## Slice tiếp theo (kế hoạch)
 
-- **Slice 2:** `src/adapters/*` + Cloudflare Worker proxy (Turnstile, rate limit QPD/IP, thực thi `PRO_ALLOWED_PLACE_FIELDS` phía server, fallback Maps Embed `$0`, và `POST /v1/pulse` ẩn danh).
-- **Slice 3:** Đấu nối `src/main.tsx` từ mock sang adapter thật, cập nhật `legal/licences.json` (nếu có package mới), chạy QA/TDD toàn diện.
+- **Slice 3:** Đấu nối `src/main.tsx` từ mock sang adapter thật (giữ nguyên `?mock=1`), hoàn thiện giao diện Turnstile/autocomplete/pulse runtime và chạy kiểm tra QA/TDD toàn diện.
