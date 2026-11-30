@@ -6,6 +6,7 @@ import type {
   PlaceCategory,
   VenueCandidate,
 } from '../contracts/midspot';
+import { buildDirectionsMapsUrl, buildPlaceMapsUrl } from '../ui/googleMapsLinks';
 
 export const PLACE_CATEGORIES: readonly PlaceCategory[] = [
   { id: 'cafe', labelVi: 'Cà phê', includedTypes: ['cafe', 'coffee_shop'], defaultQuery: 'cafe' },
@@ -63,8 +64,20 @@ export const MOCK_VENUES_HCMC: readonly VenueCandidate[] = [
     lng: 106.6952,
     primaryType: 'coffee_shop',
     businessStatus: 'OPERATIONAL',
-    googleMapsUri: 'https://maps.google.com/?cid=10001',
-    directionsUrl: 'https://www.google.com/maps/dir/?api=1&destination=10.7844,106.6952&destination_place_id=mock-place-01',
+    googleMapsUri: buildPlaceMapsUrl({
+      placeId: 'mock-place-01',
+      name: 'Okia Coffee Roasters — Phạm Ngọc Thạch',
+      shortAddress: '42 Phạm Ngọc Thạch, P. Võ Thị Sáu, Q.3',
+      lat: 10.7844,
+      lng: 106.6952,
+      googleMapsUri: '',
+    }, 'hcmc'),
+    directionsUrl: buildDirectionsMapsUrl({
+      placeId: 'mock-place-01',
+      shortAddress: '42 Phạm Ngọc Thạch, P. Võ Thị Sáu, Q.3',
+      lat: 10.7844,
+      lng: 106.6952,
+    }, 'hcmc'),
     etas: [
       { originId: 'hcmc-q7', originLabel: 'Phú Mỹ Hưng (Q7)', distanceKm: 6.4, durationMinutes: 19, source: 'heuristic' },
       { originId: 'hcmc-thaodien', originLabel: 'Thảo Điền (Thủ Đức)', distanceKm: 5.8, durationMinutes: 17, source: 'heuristic' },
@@ -83,8 +96,20 @@ export const MOCK_VENUES_HCMC: readonly VenueCandidate[] = [
     lng: 106.6992,
     primaryType: 'cafe',
     businessStatus: 'OPERATIONAL',
-    googleMapsUri: 'https://maps.google.com/?cid=10002',
-    directionsUrl: 'https://www.google.com/maps/dir/?api=1&destination=10.7905,106.6992&destination_place_id=mock-place-02',
+    googleMapsUri: buildPlaceMapsUrl({
+      placeId: 'mock-place-02',
+      name: 'Mơ Đi Hội — Điện Biên Phủ',
+      shortAddress: '145 Điện Biên Phủ, Đa Kao, Q.1',
+      lat: 10.7905,
+      lng: 106.6992,
+      googleMapsUri: '',
+    }, 'hcmc'),
+    directionsUrl: buildDirectionsMapsUrl({
+      placeId: 'mock-place-02',
+      shortAddress: '145 Điện Biên Phủ, Đa Kao, Q.1',
+      lat: 10.7905,
+      lng: 106.6992,
+    }, 'hcmc'),
     etas: [
       { originId: 'hcmc-q7', originLabel: 'Phú Mỹ Hưng (Q7)', distanceKm: 7.1, durationMinutes: 21, source: 'heuristic' },
       { originId: 'hcmc-thaodien', originLabel: 'Thảo Điền (Thủ Đức)', distanceKm: 5.0, durationMinutes: 15, source: 'heuristic' },
@@ -103,8 +128,20 @@ export const MOCK_VENUES_HCMC: readonly VenueCandidate[] = [
     lng: 106.6889,
     primaryType: 'cafe',
     businessStatus: 'CLOSED_TEMPORARILY',
-    googleMapsUri: 'https://maps.google.com/?cid=10003',
-    directionsUrl: 'https://www.google.com/maps/dir/?api=1&destination=10.7798,106.6889&destination_place_id=mock-place-03',
+    googleMapsUri: buildPlaceMapsUrl({
+      placeId: 'mock-place-03',
+      name: 'Tiệm Trà & Cà Phê Sân Vườn Tú Xương',
+      shortAddress: '28 Tú Xương, Võ Thị Sáu, Q.3',
+      lat: 10.7798,
+      lng: 106.6889,
+      googleMapsUri: '',
+    }, 'hcmc'),
+    directionsUrl: buildDirectionsMapsUrl({
+      placeId: 'mock-place-03',
+      shortAddress: '28 Tú Xương, Võ Thị Sáu, Q.3',
+      lat: 10.7798,
+      lng: 106.6889,
+    }, 'hcmc'),
     etas: [
       { originId: 'hcmc-q7', originLabel: 'Phú Mỹ Hưng (Q7)', distanceKm: 6.3, durationMinutes: 19, source: 'heuristic' },
       { originId: 'hcmc-thaodien', originLabel: 'Thảo Điền (Thủ Đức)', distanceKm: 6.7, durationMinutes: 22, source: 'heuristic' },

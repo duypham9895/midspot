@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { buildDirectionsMapsUrl, buildPlaceMapsUrl } from '../src/ui/googleMapsLinks.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const contractSrc = fs.readFileSync(path.join(ROOT, 'src/contracts/midspot.ts'), 'utf8');
@@ -79,5 +80,47 @@ test('Zero navigator.geolocation or non-Google map libraries in src/', () => {
     const content = fs.readFileSync(file, 'utf8');
     assert.ok(!content.includes('navigator.geolocation'), `Forbidden navigator.geolocation in ${file}`);
     assert.ok(!/maplibre|leaflet/i.test(content), `Forbidden non-Google map library in ${file}`);
+    assert.ok(!/[?&]cid=\d{1,8}(?:&|$)/.test(content), `Synthetic ?cid= placeholder in ${file}`);
+    assert.ok(!content.includes('destination_place_id=mock-'), `Synthetic destination_place_id=mock- in ${file}`);
   }
+});
+
+test('Outbound Google Maps links resolve real addresses for mocks and preserve real Place IDs', () => {
+  const fixturesSrc = fs.readFileSync(path.join(ROOT, 'src/mocks/midspotFixtures.ts'), 'utf8');
+  assert.equal((fixturesSrc.match(/buildPlaceMapsUrl\(/g) ?? []).length, 3, 'All 3 mock venues must use buildPlaceMapsUrl');
+  assert.equal((fixturesSrc.match(/buildDirectionsMapsUrl\(/g) ?? []).length, 3, 'All 3 mock venues must use buildDirectionsMapsUrl');
+
+  for (const [idx, addr] of [
+    '42 Phạm Ngọc Thạch, P. Võ Thị Sáu, Q.3',
+    '145 Điện Biên Phủ, Đa Kao, Q.1',
+    '28 Tú Xương, Võ Thị Sáu, Q.3',
+  ].entries()) {
+    const mockVenue = {
+      placeId: `mock-place-0${idx + 1}`,
+      name: 'Mock Venue',
+      shortAddress: addr,
+      lat: 10.78,
+      lng: 106.69,
+      googleMapsUri: '',
+    };
+    const placeUrl = buildPlaceMapsUrl(mockVenue, 'hcmc');
+    const dirUrl = buildDirectionsMapsUrl(mockVenue, 'hcmc');
+    assert.ok(placeUrl.startsWith('https://www.google.com/maps/search/?api=1&'), placeUrl);
+    assert.ok(placeUrl.includes(encodeURIComponent(addr).replace(/%20/g, '+')), placeUrl);
+    assert.ok(!dirUrl.includes('destination_place_id='), dirUrl);
+    assert.ok(dirUrl.startsWith('https://www.google.com/maps/dir/?api=1&'), dirUrl);
+  }
+
+  const realVenue = {
+    placeId: 'ChIJN1t_tDeuEmsRUsoyG83frY4',
+    name: 'Real Cafe',
+    shortAddress: '42 Phạm Ngọc Thạch, Q.3',
+    lat: 10.7844,
+    lng: 106.6952,
+    googleMapsUri: 'https://maps.google.com/?cid=102030405060708090',
+  };
+  assert.equal(buildPlaceMapsUrl(realVenue, 'hcmc'), realVenue.googleMapsUri);
+  const realDir = buildDirectionsMapsUrl(realVenue, 'hcmc');
+  assert.ok(realDir.includes('destination=10.7844%2C106.6952'));
+  assert.ok(realDir.includes('destination_place_id=ChIJN1t_tDeuEmsRUsoyG83frY4'));
 });

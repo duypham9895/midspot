@@ -32,3 +32,4 @@ owners: Design + Writer + PM
 
 - **Bỏ hẳn BYOK (`Quyết định 1/2`):** Gỡ nút/hộp thoại key riêng, `keyMode`, `hasByokKey`, `byokExtras` khỏi UI và `src/contracts/midspot.ts`.
 - **Phương án A (`Quyết định 2/2`):** Bản đồ tràn toàn màn hình từ `y = 0` + sheet nổi bên trái trên desktop (`384px`, bo `16px`) và bottom sheet trên mobile; bỏ hẳn thanh masthead SaaS, bỏ thanh toolbar bản đồ phụ, bỏ card lồng card và nhãn ALL-CAPS, thay danh sách quán bằng hàng phân cách hairline phẳng kèm `Q1..Q6` và 1 dòng công bằng `Xa nhất X phút · chênh Y phút`.
+- **Bài học link Google Maps (2026-11-30):** Tuyệt đối không gắn `cid=1000x` hay `destination_place_id=mock-*` giả vào link ngoài; luôn đi qua helper dùng chung `src/ui/googleMapsLinks.ts` để địa điểm mẫu tra theo địa chỉ đường phố + thành phố thật và chỉ truyền `destination_place_id` khi có Place ID thật (`ChIJ...`).

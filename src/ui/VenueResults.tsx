@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LIMITS, MIDSPOT_TEST_IDS as ids, type MidspotActions, type MidspotViewState } from '../contracts/midspot';
+import { buildDirectionsMapsUrl, buildPlaceMapsUrl } from './googleMapsLinks';
 import { Icon } from './Icon';
 
 const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
@@ -97,11 +98,11 @@ export function VenueResults({ state, actions }: { state: MidspotViewState; acti
               </details>
 
               <div className="venue-links">
-                <a className="button button-accent" href={venue.directionsUrl} target="_blank" rel="noreferrer"
+                <a className="button button-accent" href={buildDirectionsMapsUrl(venue, state.city)} target="_blank" rel="noreferrer"
                   data-testid={ids.openGmapsBtn} onClick={() => actions.onOpenGoogleMaps(venue, 'directions', index + 1)}>
                   <Icon name="directions" /> Chỉ đường
                 </a>
-                <a className="button button-quiet" href={venue.googleMapsUri} target="_blank" rel="noreferrer"
+                <a className="button button-quiet" href={buildPlaceMapsUrl(venue, state.city)} target="_blank" rel="noreferrer"
                   onClick={() => actions.onOpenGoogleMaps(venue, 'place', index + 1)}>
                   Xem Google Maps <Icon name="external" />
                 </a>
