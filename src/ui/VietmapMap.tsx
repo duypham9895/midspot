@@ -93,7 +93,7 @@ export function VietmapMap({ state, onFailure, onSelectVenue }: {
 
     venues.slice(0, LIMITS.MAX_VENUES_PER_SEARCH).forEach((venue, index) => points.push({
       coordinates: [venue.lng, venue.lat],
-      label: String(index + 1),
+      label: `Q${index + 1}`,
       description: `Quán gợi ý ${index + 1}: ${venue.name}`,
       kind: 'venue',
       venueId: venue.placeId,
