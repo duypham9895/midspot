@@ -6,7 +6,7 @@ import { CURATED_PRESETS, PLACE_CATEGORIES } from '../mocks/midspotFixtures';
 import { Icon, type IconName } from './Icon';
 import { MapStage } from './MapStage';
 import { hasVietmapTilemapKey } from './VietmapMap';
-import { googleMapsConfig, meetingRoutesEnabled } from './googleMaps';
+import { googleMapsConfig } from './googleMaps';
 import { VietmapMeetingRoutes } from './VietmapMeetingRoutes';
 import { VenueResults } from './VenueResults';
 
@@ -48,7 +48,7 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
   const recovering = state.status === 'error' && state.error?.recoverableToEmbed && embedForError === state.error;
   const embedRequired = state.mapMode === 'embed' || Boolean(recovering);
   const cityMap = `https://www.google.com/maps?${new URLSearchParams({ q: cityName, output: 'embed' })}`;
-  const useVietmap = hasVietmapTilemapKey && !vietmapFailed && !embedRequired;
+  const useVietmap = Boolean(previewEstimate) && hasVietmapTilemapKey && !vietmapFailed && !embedRequired;
   const useGoogleMap = !useVietmap && !embedRequired && !googleFailed
     && Boolean(googleMapsConfig) && state.origins.length > 0;
   const embedUrl = state.midpoint?.embedSearchUrl ?? (recovering ? cityEmbed : cityMap);
@@ -276,7 +276,7 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
 
           <VenueResults state={state} actions={{ ...actions, onSelectVenue: selectVenue }} />
 
-          {(!useGoogleMap || !meetingRoutesEnabled) && state.midpoint && state.origins.length >= LIMITS.MIN_ORIGINS && (
+          {Boolean(previewEstimate) && useVietmap && state.midpoint && state.origins.length >= LIMITS.MIN_ORIGINS && (
             <VietmapMeetingRoutes
               key={JSON.stringify([state.midpoint.lat, state.midpoint.lng, state.origins.map(({ id, lat, lng }) => [id, lat, lng])])}
               origins={state.origins} midpoint={state.midpoint} />

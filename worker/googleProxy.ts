@@ -17,6 +17,7 @@ const CITY_CENTERS: Record<CityId, { latitude: number; longitude: number }> = {
 };
 
 const VALID_PLACE_ID_RE = /^[A-Za-z0-9_-]{8,128}$/;
+const PLACE_POINT_FIELD_MASK = 'id,displayName,location';
 
 interface GooglePlaceRaw {
   id?: string;
@@ -94,6 +95,14 @@ function isFiniteCoord(lat: unknown, lng: unknown): lat is number {
     Math.abs(lat) <= 90 &&
     Math.abs(lng) <= 180
   );
+}
+
+async function safeReadJson<T>(res: Response): Promise<T | null> {
+  try {
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
 }
 
 function normalizeBusinessStatus(
@@ -201,7 +210,19 @@ export async function handleAutocomplete(
     );
   }
 
-  const data = (await upstream.json()) as { suggestions?: AutocompleteSuggestionRaw[] };
+  const data = await safeReadJson<{ suggestions?: AutocompleteSuggestionRaw[] }>(upstream);
+  if (!data) {
+    return jsonNoStore(
+      {
+        error: {
+          code: 'NETWORK_ERROR',
+          messageVi: 'Phản hồi gợi ý địa điểm không hợp lệ.',
+          recoverableToEmbed: false,
+        } satisfies MidspotError,
+      },
+      502,
+    );
+  }
   const suggestions = (data.suggestions ?? [])
     .map((item) => {
       const pred = item.placePrediction;
@@ -255,7 +276,7 @@ export async function handlePlacePoint(
       method: 'GET',
       headers: {
         'X-Goog-Api-Key': keyOrRes,
-        'X-Goog-FieldMask': 'id,displayName,location',
+        'X-Goog-FieldMask': PLACE_POINT_FIELD_MASK,
       },
       signal: AbortSignal.timeout(8_000),
     });
@@ -289,7 +310,19 @@ export async function handlePlacePoint(
     );
   }
 
-  const raw = (await upstream.json()) as GooglePlaceRaw;
+  const raw = await safeReadJson<GooglePlaceRaw>(upstream);
+  if (!raw) {
+    return jsonNoStore(
+      {
+        error: {
+          code: 'NETWORK_ERROR',
+          messageVi: 'Phản hồi toạ độ địa điểm không hợp lệ.',
+          recoverableToEmbed: false,
+        } satisfies MidspotError,
+      },
+      502,
+    );
+  }
   const lat = raw.location?.latitude;
   const lng = raw.location?.longitude;
   if (!isFiniteCoord(lat, lng) || typeof lng !== 'number') {
@@ -425,7 +458,20 @@ export async function handlePlacesSearch(
     );
   }
 
-  const data = (await upstream.json()) as { places?: GooglePlaceRaw[] };
+  const data = await safeReadJson<{ places?: GooglePlaceRaw[] }>(upstream);
+  if (!data) {
+    return jsonNoStore(
+      {
+        error: {
+          code: 'NETWORK_ERROR',
+          messageVi: 'Phản hồi danh sách quán không hợp lệ. Có thể mở Google Maps Embed miễn phí.',
+          recoverableToEmbed: true,
+        } satisfies MidspotError,
+        fallbackToEmbed: true,
+      },
+      502,
+    );
+  }
   const venues: VenueCandidate[] = (data.places ?? [])
     .filter((p) => p.businessStatus !== 'CLOSED_PERMANENTLY')
     .map((p): VenueCandidate | null => {
@@ -483,21 +529,40 @@ export async function handleExactEta(
   fetchFn: typeof fetch = fetch,
 ): Promise<Response> {
   const city = body.city;
-  const origins = Array.isArray(body.origins) ? (body.origins as OriginPoint[]) : [];
-  const venues = Array.isArray(body.venues) ? (body.venues as VenueCandidate[]) : [];
+  const rawOrigins = Array.isArray(body.origins) ? body.origins : [];
+  const rawVenues = Array.isArray(body.venues) ? body.venues : [];
+  const isValidOrigin = (o: unknown): o is OriginPoint =>
+    Boolean(o && typeof o === 'object') &&
+    typeof (o as OriginPoint).id === 'string' &&
+    (o as OriginPoint).id.trim().length > 0 &&
+    isFiniteCoord((o as OriginPoint).lat, (o as OriginPoint).lng);
+  const isValidVenue = (v: unknown): v is VenueCandidate =>
+    Boolean(v && typeof v === 'object') &&
+    typeof (v as VenueCandidate).placeId === 'string' &&
+    (v as VenueCandidate).placeId.trim().length > 0 &&
+    isFiniteCoord((v as VenueCandidate).lat, (v as VenueCandidate).lng);
 
-  if (!isCityId(city) || origins.length < LIMITS.MIN_ORIGINS || venues.length === 0) {
+  if (
+    !isCityId(city) ||
+    rawOrigins.length < LIMITS.MIN_ORIGINS ||
+    rawVenues.length === 0 ||
+    !rawOrigins.every(isValidOrigin) ||
+    !rawVenues.every(isValidVenue)
+  ) {
     return jsonNoStore(
       {
         error: {
           code: 'TOO_FEW_ORIGINS',
-          messageVi: 'Cần tối thiểu 2 mốc xuất phát và 1 địa điểm để đo ETA chính xác.',
+          messageVi: 'Cần tối thiểu 2 mốc xuất phát và 1 địa điểm hợp lệ để đo ETA chính xác.',
           recoverableToEmbed: false,
         } satisfies MidspotError,
       },
       400,
     );
   }
+
+  const origins = rawOrigins;
+  const venues = rawVenues;
 
   const keyOrRes = requireServerApiKey(env);
   if (keyOrRes instanceof Response) return keyOrRes;
@@ -560,7 +625,20 @@ export async function handleExactEta(
     );
   }
 
-  const rawElements = (await upstream.json()) as RouteMatrixElementRaw[];
+  const rawElements = await safeReadJson<RouteMatrixElementRaw[]>(upstream);
+  if (!rawElements) {
+    return jsonNoStore(
+      {
+        error: {
+          code: 'NETWORK_ERROR',
+          messageVi: 'Phản hồi Route Matrix không hợp lệ.',
+          recoverableToEmbed: true,
+        } satisfies MidspotError,
+        fallbackToEmbed: true,
+      },
+      502,
+    );
+  }
   const entries = (Array.isArray(rawElements) ? rawElements : [])
     .map((el) => {
       const origin = typeof el.originIndex === 'number' ? budget.origins[el.originIndex] : undefined;

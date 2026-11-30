@@ -21,6 +21,15 @@ const EVENT_PROP_ALLOWLIST: Record<PulseEventName, readonly string[]> = {
   quota_fallback_triggered: ['reason'],
 };
 
+const STRING_ENUM_ALLOWLIST: Record<string, ReadonlySet<string>> = {
+  viewport_tier: new Set(['sm', 'md', 'lg']),
+  category_id: new Set(['cafe', 'restaurant', 'tea_dessert', 'bar', 'coworking', 'park', 'entertainment', 'custom']),
+  map_mode: new Set(['dynamic', 'embed']),
+  method: new Set(['clipboard', 'manual']),
+  action: new Set(['place', 'directions']),
+  reason: new Set(['worker_ip_cap', 'google_qpd', 'turnstile']),
+};
+
 export interface SanitizedPulseEvent {
   name: PulseEventName;
   props: Record<string, string | number | boolean>;
@@ -44,7 +53,11 @@ export function sanitizePulseEvent(raw: unknown): SanitizedPulseEvent | null {
       if (!(key in rawProps)) continue;
       const val = rawProps[key];
       if (typeof val === 'string') {
-        cleanProps[key] = val.trim().slice(0, 32);
+        const trimmed = val.trim().slice(0, 32);
+        const enumSet = STRING_ENUM_ALLOWLIST[key];
+        if (!enumSet || enumSet.has(trimmed)) {
+          cleanProps[key] = trimmed;
+        }
       } else if (typeof val === 'number' && Number.isFinite(val)) {
         cleanProps[key] = val;
       } else if (typeof val === 'boolean') {
@@ -61,13 +74,18 @@ export async function handlePulseRequest(
   request: Request,
   env: WorkerEnv,
 ): Promise<Response> {
-  let body: { events?: unknown };
+  let rawJson: unknown;
   try {
-    body = (await request.json()) as { events?: unknown };
+    rawJson = await request.json();
   } catch {
     return new Response(null, { status: 400, headers: { 'Cache-Control': 'no-store' } });
   }
 
+  if (!rawJson || typeof rawJson !== 'object' || Array.isArray(rawJson)) {
+    return new Response(null, { status: 400, headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  const body = rawJson as { events?: unknown };
   const rawEvents = Array.isArray(body.events) ? body.events.slice(0, 25) : [];
   for (const rawEvent of rawEvents) {
     const sanitized = sanitizePulseEvent(rawEvent);

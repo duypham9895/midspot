@@ -206,7 +206,10 @@ test('Live onCheckExactEta merges drive_essentials ETAs, re-ranks venues, and re
   assert.equal(next.exactEtaUsed, true);
   assert.equal(next.exactEtaReducedFromCount, 8);
   assert.equal(next.venues[0].placeId, initialState.venues[1].placeId);
-  assert.equal(next.venues[0].etas[0].source, 'drive_essentials');
+  assert.equal(
+    next.venues[0].etas.some((e) => e.originId === eightOrigins[0].id && e.source === 'drive_essentials'),
+    true,
+  );
   assert.equal(
     tracked.some((e) => e.name === 'exact_eta_checked' && e.props.matrix_elements === 15 && e.props.reduced_from_n === true),
     true,
@@ -230,4 +233,114 @@ test('Live remote autocomplete selection resolves coordinates and appends real O
   assert.equal(next.origins[2].placeId, 'ChIJLandmark81');
   assert.ok(Number.isFinite(next.origins[2].lat));
   assert.equal(tracked.some((e) => e.name === 'origins_ready' && e.props.origin_count === 3), true);
+});
+
+test('S4 regressions: mergeExactEta preserves all N origins & ranks measured picks ahead of tail; stale exact-eta & repeat errors handled safely', async () => {
+  const { mergeExactEtaIntoVenues } = await import('../src/adapters/appController.ts');
+  const sixOrigins = CURATED_PRESETS.hcmc.slice(0, 6);
+  const venues = [
+    {
+      ...createMockScenario('success').venues[0],
+      etas: sixOrigins.map((o) => ({ originId: o.id, originLabel: o.label, distanceKm: 5, durationMinutes: 20, source: 'heuristic' })),
+      maxMinutes: 20,
+      spreadMinutes: 0,
+      totalMinutes: 120,
+    },
+    {
+      ...createMockScenario('success').venues[1],
+      // Unmeasured tail venue with optimistic 10m heuristic must stay BELOW measured venue!
+      etas: sixOrigins.map((o) => ({ originId: o.id, originLabel: o.label, distanceKm: 2, durationMinutes: 10, source: 'heuristic' })),
+      maxMinutes: 10,
+      spreadMinutes: 0,
+      totalMinutes: 60,
+    },
+  ];
+  const exactEntries = sixOrigins.slice(0, 5).map((o) => ({
+    originId: o.id,
+    placeId: venues[0].placeId,
+    distanceKm: 6,
+    durationMinutes: 25,
+    source: 'drive_essentials',
+  }));
+  const merged = mergeExactEtaIntoVenues(venues, exactEntries, sixOrigins);
+  assert.equal(merged[0].placeId, venues[0].placeId, 'Measured venue must outrank unmeasured tail venue');
+  assert.equal(merged[0].etas.length, 6, 'All 6 origins must remain in eta-breakdown without dropping the 6th');
+  assert.equal(merged[0].etas[5].source, 'heuristic');
+
+  // Repeat search quota_fallback must NOT keep stale venues from previous search
+  let callNum = 0;
+  const { actions, getState } = makeHarness({
+    workerClient: {
+      searchVenues: async () => {
+        callNum += 1;
+        if (callNum === 1) {
+          return { ok: true, data: { fieldMask: 'places.id', venues: [createMockScenario('success').venues[0]] } };
+        }
+        return {
+          ok: false,
+          fallbackToEmbed: true,
+          error: { code: 'QUOTA_EXCEEDED', messageVi: 'Hết lượt', recoverableToEmbed: true },
+        };
+      },
+      fetchExactEta: async () => {
+        await new Promise((r) => setTimeout(r, 20));
+        return { ok: false, fallbackToEmbed: false, error: { code: 'NETWORK_ERROR', messageVi: 'Lỗi mạng', recoverableToEmbed: false } };
+      },
+    },
+  });
+
+  actions.onSearchMidpoint();
+  await flushAsync();
+  assert.equal(getState().venues.length, 1);
+
+  actions.onSearchMidpoint();
+  assert.equal(getState().venues.length, 0, 'New search loading must clear stale venues');
+  await flushAsync();
+  assert.equal(getState().status, 'quota_fallback');
+  assert.equal(getState().venues.length, 0, 'Failed repeat search must leave 0 stale venues');
+
+  // Visible error on onCheckExactEta failure + stale-response drop when city switches mid-flight
+  const successHarness = makeHarness({
+    initialState: createMockScenario('success'),
+    workerClient: {
+      searchVenues: async () => ({ ok: true, data: { venues: [], fieldMask: '' } }),
+      fetchExactEta: async () => {
+        await new Promise((r) => setTimeout(r, 15));
+        return {
+          ok: false,
+          fallbackToEmbed: false,
+          error: { code: 'NETWORK_ERROR', messageVi: 'Mất kết nối', recoverableToEmbed: false },
+        };
+      },
+    },
+  });
+  successHarness.actions.onCheckExactEta();
+  await new Promise((r) => setTimeout(r, 25));
+  assert.equal(successHarness.getState().status, 'error');
+  assert.equal(successHarness.getState().error?.code, 'NETWORK_ERROR');
+
+  // Switch city while fetchExactEta is in-flight -> stale response ignored cleanly
+  const raceHarness = makeHarness({
+    initialState: createMockScenario('success'),
+    workerClient: {
+      searchVenues: async () => ({ ok: true, data: { venues: [], fieldMask: '' } }),
+      fetchExactEta: async () => {
+        await new Promise((r) => setTimeout(r, 20));
+        return {
+          ok: true,
+          data: {
+            reducedFromCount: null,
+            elementCount: 2,
+            originIdsUsed: ['o1'],
+            entries: [{ originId: 'o1', placeId: createMockScenario('success').venues[0].placeId, distanceKm: 3, durationMinutes: 9, source: 'drive_essentials' }],
+          },
+        };
+      },
+    },
+  });
+  raceHarness.actions.onCheckExactEta();
+  raceHarness.actions.onSelectCity('hanoi');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(raceHarness.getState().city, 'hanoi');
+  assert.equal(raceHarness.getState().exactEtaUsed, false);
 });

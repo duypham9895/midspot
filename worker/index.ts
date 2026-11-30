@@ -36,7 +36,8 @@ async function checkRateLimit(
 ): Promise<boolean> {
   const nowMs = (deps.now ?? Date.now)();
   const ipHash = await hashClientIp(clientIp, nowMs);
-  const key = `${scope}:${ipHash}`;
+  const bucket = scope === 'autocomplete' ? 'ac' : 'paid';
+  const key = `${bucket}:${ipHash}`;
 
   if (env.MY_RATE_LIMITER) {
     const res = await env.MY_RATE_LIMITER.limit({ key });
@@ -46,11 +47,10 @@ async function checkRateLimit(
   if (deps.dailyCounter) {
     const parsedLimit = Number(env.DAILY_IP_SEARCH_LIMIT ?? '10');
     const dailyCap = Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : 10;
-    const countKey = scope === 'autocomplete' ? `ac:${ipHash}` : `search:${ipHash}`;
     const limit = scope === 'autocomplete' ? dailyCap * 3 : dailyCap;
-    const prev = deps.dailyCounter.get(countKey) ?? 0;
+    const prev = deps.dailyCounter.get(key) ?? 0;
     if (prev >= limit) return false;
-    deps.dailyCounter.set(countKey, prev + 1);
+    deps.dailyCounter.set(key, prev + 1);
   }
 
   return true;
@@ -161,6 +161,10 @@ export async function handleWorkerRequest(
         ? await handlePlacesSearch(body, env, fetchFn)
         : await handleExactEta(body, env, fetchFn),
     );
+  }
+
+  if (path.startsWith('/api/') || path.startsWith('/v1/')) {
+    return finish(jsonNoStore({ error: 'Not found' }, 404));
   }
 
   if (env.ASSETS) {

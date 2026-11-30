@@ -381,3 +381,153 @@ test('AC-13 Worker code never caches Places/Routes in KV/Cache or imports forbid
     assert.ok(!/navigator\.geolocation|maplibre|leaflet/i.test(content), `Forbidden lib in worker/${entry}`);
   }
 });
+
+test('S4 regressions: null pulse -> 400, enum filter, malformed exact-eta -> 400, bad upstream JSON -> 502, shared paid key & 404 API fallback', async () => {
+  const written = [];
+  const rateKeys = [];
+  const env = makeEnv({
+    PULSE_AE: { writeDataPoint: (dp) => written.push(dp) },
+    ASSETS: { fetch: async () => new Response('SPA', { status: 200 }) },
+    MY_RATE_LIMITER: {
+      limit: async ({ key }) => {
+        rateKeys.push(key);
+        return { success: true };
+      },
+    },
+  });
+
+  // null JSON to /v1/pulse -> 400
+  const nullPulse = await handleWorkerRequest(
+    new Request('https://midspot.workers.dev/v1/pulse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: 'null',
+    }),
+    env,
+  );
+  assert.equal(nullPulse.status, 400);
+
+  // Invalid category_id enum stripped cleanly
+  await handleWorkerRequest(
+    new Request('https://midspot.workers.dev/v1/pulse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        events: [{ name: 'midpoint_searched', props: { origin_count: 2, category_id: 'secret_query' } }],
+      }),
+    }),
+    env,
+  );
+  assert.equal(written.length, 1);
+  assert.equal(written[0].blobs[1], '');
+
+  // Unknown /api/* path returns JSON 404 instead of SPA ASSETS HTML
+  const unknownApi = await handleWorkerRequest(
+    new Request('https://midspot.workers.dev/api/unknown', { method: 'GET' }),
+    env,
+  );
+  assert.equal(unknownApi.status, 404);
+
+  // Non-JSON upstream 200 -> 502 JSON error cleanly
+  const badUpstream = await handleWorkerRequest(
+    new Request('https://midspot.workers.dev/api/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.88' },
+      body: JSON.stringify({
+        city: 'hcmc',
+        midpoint: { lat: 10.78, lng: 106.7 },
+        categoryId: 'cafe',
+        includedTypes: ['cafe'],
+        turnstileToken: 'tok',
+      }),
+    }),
+    env,
+    undefined,
+    {
+      fetchFn: async (url) => {
+        if (String(url).includes('siteverify')) {
+          return new Response(JSON.stringify({ success: true, action: 'midpoint_search', hostname: 'midspot.workers.dev' }), { status: 200 });
+        }
+        return new Response('<html>oops</html>', { status: 200 });
+      },
+      dailyCounter: new Map(),
+    },
+  );
+  assert.equal(badUpstream.status, 502);
+
+  // Malformed exact-eta origins -> 400
+  const malformedEta = await handleWorkerRequest(
+    new Request('https://midspot.workers.dev/api/exact-eta', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.88' },
+      body: JSON.stringify({
+        city: 'hcmc',
+        origins: [null, { id: 'o2', lat: 'bad', lng: 106.7 }],
+        venues: [makeVenue('v1', 'Okkio', 10.78, 106.7)],
+        turnstileToken: 'tok',
+      }),
+    }),
+    env,
+    undefined,
+    {
+      fetchFn: async () => new Response(JSON.stringify({ success: true, action: 'exact_eta', hostname: 'midspot.workers.dev' }), { status: 200 }),
+      dailyCounter: new Map(),
+    },
+  );
+  assert.equal(malformedEta.status, 400);
+
+  // Shared paid: rate-limit key used across both /api/search and /api/exact-eta
+  assert.equal(rateKeys.length, 2);
+  assert.ok(rateKeys[0].startsWith('paid:'));
+  assert.equal(rateKeys[0], rateKeys[1]);
+
+  // /api/autocomplete + /api/place-point happy paths with sessionToken
+  const acCalls = [];
+  const acFetch = async (url, init) => {
+    acCalls.push({ url: String(url), init });
+    if (String(url).includes(':autocomplete')) {
+      return new Response(
+        JSON.stringify({
+          suggestions: [
+            { placePrediction: { placeId: 'ChIJ_AC_1234', structuredFormat: { mainText: { text: 'Bitexco' }, secondaryText: { text: 'Q.1' } } } },
+          ],
+        }),
+        { status: 200 },
+      );
+    }
+    return new Response(
+      JSON.stringify({ id: 'ChIJ_AC_1234', displayName: { text: 'Bitexco' }, location: { latitude: 10.7717, longitude: 106.7044 } }),
+      { status: 200 },
+    );
+  };
+
+  const acRes = await handleWorkerRequest(
+    new Request('https://midspot.workers.dev/api/autocomplete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.88' },
+      body: JSON.stringify({ input: 'Bitex', city: 'hcmc', sessionToken: 'uuid-s1' }),
+    }),
+    env,
+    undefined,
+    { fetchFn: acFetch, dailyCounter: new Map() },
+  );
+  assert.equal(acRes.status, 200);
+  const acData = await acRes.json();
+  assert.equal(acData.suggestions[0].placeId, 'ChIJ_AC_1234');
+
+  const ptRes = await handleWorkerRequest(
+    new Request('https://midspot.workers.dev/api/place-point', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.88' },
+      body: JSON.stringify({ placeId: 'ChIJ_AC_1234', sessionToken: 'uuid-s1' }),
+    }),
+    env,
+    undefined,
+    { fetchFn: acFetch, dailyCounter: new Map() },
+  );
+  assert.equal(ptRes.status, 200);
+  const ptData = await ptRes.json();
+  assert.equal(ptData.origin.source, 'autocomplete');
+  assert.equal(ptData.origin.lat, 10.7717);
+  assert.ok(acCalls[1].url.includes('sessionToken=uuid-s1'));
+});

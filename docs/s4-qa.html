@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>midspot — S4 QA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;650;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div id="bar"></div>
+
+<nav><div class="in">
+  <span class="slug">mid<i>spot</i></span>
+  <a href="index.html">Tổng quan S0</a>
+  <a href="s1-spec.html">S1 Spec</a>
+  <a href="s2-design.html">S2 Design</a>
+  <a href="s4-qa.html">S4 QA</a>
+  <button id="t" type="button">sáng</button>
+</div></nav>
+
+<main>
+<section>
+  <div class="meta r"><span class="words">—</span><span>S4 QA · 2026-11-30 · PASS</span></div>
+  <h1 class="r">Đạt 31/31 kiểm thử, sạch 8 lỗi từ review độc lập<br>và khoá chặt ranh giới $0 Google Maps.</h1>
+
+  <div class="tldr r">
+    <p><strong>Kết luận S4 QA:</strong> Tất cả kiểm thử tĩnh, <code>31/31</code> unit test, ma trận Playwright <code>16</code> tổ hợp (<code>320</code>–<code>1440px</code>, Light/Dark) và luồng <code>POST /v1/pulse</code> ẩn danh đều đạt <code>0</code> lỗi chặn. Đã sửa toàn bộ <code>8</code> lỗi phát hiện trong phiên soát độc lập và lặp lại kiểm tra xanh 100%.</p>
+  </div>
+</section>
+
+<section>
+  <h2 class="r">Những điểm đã vá dứt điểm ở S4</h2>
+  <div class="g two r">
+    <div class="k b">
+      <h3>Kiến trúc &amp; Bảo vệ chi phí</h3>
+      <p>Khoá VIETMAP chỉ chạy trong bản preview <code>?mock=1</code> để bản live giữ thuần Google Maps (<code>AC-13</code>). Gom chung bucket <code>paid:</code> trên <code>MY_RATE_LIMITER</code>, trả <code>404</code> cho đường dẫn API lạ, bọc JSON upstream an toàn và lọc enum chặt trên <code>POST /v1/pulse</code>.</p>
+    </div>
+    <div class="k">
+      <h3>Độ đúng giao diện &amp; Bất đồng bộ</h3>
+      <p>Sửa <code>mergeExactEtaIntoVenues</code> giữ đủ <code>N</code> mốc và xếp quán đã đo lên trước quán chưa đo. Chặn race-condition khi đổi thành phố, xoá kết quả cũ khi tìm lại lỗi, và đảm bảo <code>session_started</code> chỉ phát <code>1</code> lần/phiên dưới React StrictMode.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2 class="r">Số liệu kiểm chứng &amp; Phần chuyển sang S5</h2>
+  <div class="g two r">
+    <div class="k b">
+      <h3>Đã đo thực tế</h3>
+      <p><code>npm run typecheck</code>, <code>31/31</code> unit test, <code>vite build</code>, <code>vibe-check.sh</code> và <code>check-anti-ai-ui.py</code> đều PASS. Playwright <code>16/16</code> khung nhìn đạt <code>0px</code> tràn ngang, <code>0</code> chồng lấn, input <code>16px</code>, target <code>44px</code>; <code>POST /v1/pulse</code> gửi <code>1</code> gói <code>204</code> lúc ẩn tab với <code>0</code> cookie và <code>0</code> PII.</p>
+    </div>
+    <div class="k a">
+      <h3>Chưa xác minh được</h3>
+      <p>Chưa deploy Cloudflare Worker thật, chưa kiểm widget Turnstile/QPD live trên Google Cloud và chưa test WebView Zalo/Messenger trên máy iOS/Android thật (thực hiện khi lên S5). Chi tiết ghi trong <code>gates/04-qa/VERIFICATION.md</code>, <code>EVENT-VERIFICATION.md</code> và <code>REVIEW.md</code>.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>midspot · S4 QA hoàn tất 2026-11-30 · con trỏ vẫn ở <code>04-qa</code>.</p>
+  <div class="v"><strong>Same vendor, same priors — no external verifier ran.</strong></div>
+</footer>
+<script src="assets/doc.js"></script>
+</body>
+</html>

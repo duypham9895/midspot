@@ -157,6 +157,7 @@ function App() {
   );
   const stateRef = useRef(state);
   stateRef.current = state;
+  const sessionStartedRef = useRef(false);
 
   const mockMode = useMemo(
     () =>
@@ -192,9 +193,12 @@ function App() {
   useEffect(() => {
     if (!liveBundle) return;
     const detachPulse = liveBundle.pulseTracker.attach();
-    liveBundle.pulseTracker.track('session_started', {
-      viewport_tier: detectViewportTier(window.innerWidth),
-    });
+    if (!sessionStartedRef.current) {
+      sessionStartedRef.current = true;
+      liveBundle.pulseTracker.track('session_started', {
+        viewport_tier: detectViewportTier(window.innerWidth),
+      });
+    }
     return () => {
       detachPulse();
       liveBundle.autocompleteController.dispose();
