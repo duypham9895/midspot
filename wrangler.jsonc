@@ -19,6 +19,8 @@
       "head_sampling_rate": 0.05
     }
   },
+  // Note: Cloudflare Rate Limiting binding supports period 10s/60s for per-POP burst protection (shared paid: bucket);
+  // hard daily QPD enforcement is configured in Google Cloud Console per PRD T2 architecture.
   "ratelimits": [
     {
       "name": "MY_RATE_LIMITER",

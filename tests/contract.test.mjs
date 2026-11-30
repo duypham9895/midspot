@@ -126,3 +126,15 @@ test('Outbound Google Maps links resolve real addresses for mocks and preserve r
   assert.ok(realDir.includes('destination=10.7844%2C106.6952'));
   assert.ok(realDir.includes('destination_place_id=ChIJN1t_tDeuEmsRUsoyG83frY4'));
 });
+
+test('AC-13 VIETMAP integration is strictly gated to previewEstimate mode only', () => {
+  const shellSrc = fs.readFileSync(path.join(ROOT, 'src/ui/MidspotShell.tsx'), 'utf8');
+  assert.ok(
+    shellSrc.includes('const useVietmap = Boolean(previewEstimate) && hasVietmapTilemapKey'),
+    'useVietmap must require previewEstimate',
+  );
+  assert.ok(
+    shellSrc.includes('Boolean(previewEstimate) && useVietmap'),
+    'VietmapMeetingRoutes must require previewEstimate && useVietmap',
+  );
+});

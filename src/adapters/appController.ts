@@ -37,40 +37,68 @@ export function detectViewportTier(width: number): 'sm' | 'md' | 'lg' {
   return 'lg';
 }
 
-/** Merges Route Matrix DRIVE ETAs onto matched venues and re-ranks by Minimax -> Spread -> Sum. */
+/** Merges Route Matrix DRIVE ETAs onto matched venues and ranks measured picks ahead of tail picks. */
 export function mergeExactEtaIntoVenues(
   venues: readonly VenueCandidate[],
   entries: readonly ExactEtaMatrixEntry[],
   origins: readonly OriginPoint[],
 ): VenueCandidate[] {
   const originLabels = new Map(origins.map((origin) => [origin.id, origin.label]));
-  const entriesByPlace = new Map<string, ExactEtaMatrixEntry[]>();
+  const entriesByPlace = new Map<string, Map<string, ExactEtaMatrixEntry>>();
   for (const entry of entries) {
-    const list = entriesByPlace.get(entry.placeId);
-    if (list) list.push(entry);
-    else entriesByPlace.set(entry.placeId, [entry]);
+    let byOrigin = entriesByPlace.get(entry.placeId);
+    if (!byOrigin) {
+      byOrigin = new Map();
+      entriesByPlace.set(entry.placeId, byOrigin);
+    }
+    byOrigin.set(entry.originId, entry);
   }
 
-  return venues
-    .map((venue) => {
-      const matched = entriesByPlace.get(venue.placeId);
-      if (!matched || matched.length === 0) return venue;
-      const nextEtas = matched.map((entry) => ({
-        originId: entry.originId,
-        originLabel: originLabels.get(entry.originId) ?? entry.originId,
-        distanceKm: entry.distanceKm,
-        durationMinutes: entry.durationMinutes,
-        source: entry.source,
-      }));
-      return attachVenueFairness(venue, nextEtas);
-    })
-    .sort(
-      (a, b) =>
-        a.maxMinutes - b.maxMinutes ||
-        a.spreadMinutes - b.spreadMinutes ||
-        a.totalMinutes - b.totalMinutes ||
-        a.placeId.localeCompare(b.placeId),
+  const measuredPlaceIds = new Set<string>();
+  const updated = venues.map((venue) => {
+    const byOrigin = entriesByPlace.get(venue.placeId);
+    if (!byOrigin || byOrigin.size === 0) return venue;
+
+    measuredPlaceIds.add(venue.placeId);
+    const seenOriginIds = new Set<string>();
+    const mergedEtas = venue.etas.map((existing) => {
+      seenOriginIds.add(existing.originId);
+      const exact = byOrigin.get(existing.originId);
+      if (!exact) return existing;
+      return {
+        originId: exact.originId,
+        originLabel: existing.originLabel || originLabels.get(exact.originId) || exact.originId,
+        distanceKm: exact.distanceKm,
+        durationMinutes: exact.durationMinutes,
+        source: exact.source,
+      };
+    });
+
+    for (const [originId, exact] of byOrigin) {
+      if (seenOriginIds.has(originId)) continue;
+      mergedEtas.push({
+        originId: exact.originId,
+        originLabel: originLabels.get(exact.originId) ?? exact.originId,
+        distanceKm: exact.distanceKm,
+        durationMinutes: exact.durationMinutes,
+        source: exact.source,
+      });
+    }
+
+    return attachVenueFairness(venue, mergedEtas);
+  });
+
+  return updated.sort((a, b) => {
+    const aMeasured = measuredPlaceIds.has(a.placeId) ? 0 : 1;
+    const bMeasured = measuredPlaceIds.has(b.placeId) ? 0 : 1;
+    return (
+      aMeasured - bMeasured ||
+      a.maxMinutes - b.maxMinutes ||
+      a.spreadMinutes - b.spreadMinutes ||
+      a.totalMinutes - b.totalMinutes ||
+      a.placeId.localeCompare(b.placeId)
     );
+  });
 }
 
 function getSearchTerm(categoryId: PlaceCategoryId, customQuery: string): string {
@@ -232,6 +260,7 @@ export function createLiveHandlers(deps: LiveControllerDeps): MidspotActions {
     },
 
     onAddOriginPreset: (presetId) => {
+      searchSeq += 1;
       deps.setState((prev) => {
         if (prev.origins.length >= LIMITS.MAX_ORIGINS) return prev;
         const found = CURATED_PRESETS[prev.city].find((p) => p.id === presetId);
@@ -252,6 +281,7 @@ export function createLiveHandlers(deps: LiveControllerDeps): MidspotActions {
         }));
         return;
       }
+      searchSeq += 1;
       deps.setState((prev) => {
         if (prev.origins.length >= LIMITS.MAX_ORIGINS) return prev;
         const nextOrigins = [...prev.origins, parsed.origin];
@@ -294,6 +324,8 @@ export function createLiveHandlers(deps: LiveControllerDeps): MidspotActions {
     onSelectSuggestion: (origin) => {
       if (origin.source === 'autocomplete' && origin.placeId && !Number.isFinite(origin.lat)) {
         const placeId = origin.placeId;
+        const selectSeq = searchSeq;
+        const startCity = deps.getState().city;
         deps.setState((prev) => ({
           ...prev,
           autocompleteQuery: '',
@@ -303,6 +335,7 @@ export function createLiveHandlers(deps: LiveControllerDeps): MidspotActions {
 
         void (async () => {
           const resolved = await deps.autocompleteController.selectRemoteSuggestion(placeId);
+          if (selectSeq !== searchSeq || deps.getState().city !== startCity) return;
           if (!resolved.ok) {
             deps.setState((prev) => ({
               ...prev,
@@ -311,6 +344,7 @@ export function createLiveHandlers(deps: LiveControllerDeps): MidspotActions {
             }));
             return;
           }
+          searchSeq += 1;
           deps.setState((prev) => {
             if (
               prev.origins.length >= LIMITS.MAX_ORIGINS ||
@@ -326,6 +360,7 @@ export function createLiveHandlers(deps: LiveControllerDeps): MidspotActions {
         return;
       }
 
+      searchSeq += 1;
       deps.setState((prev) => {
         const cleared: MidspotViewState = {
           ...prev,
@@ -346,6 +381,7 @@ export function createLiveHandlers(deps: LiveControllerDeps): MidspotActions {
     },
 
     onRemoveOrigin: (originId) => {
+      searchSeq += 1;
       deps.setState((prev) =>
         applyOriginList(
           prev,
@@ -371,7 +407,20 @@ export function createLiveHandlers(deps: LiveControllerDeps): MidspotActions {
     onSearchMidpoint: () => {
       const current = deps.getState();
       if (current.origins.length < LIMITS.MIN_ORIGINS) return;
+      if (current.selectedCategory === 'custom' && !current.customQuery.trim()) {
+        deps.setState((prev) => ({
+          ...prev,
+          status: 'error',
+          error: {
+            code: 'NETWORK_ERROR',
+            messageVi: 'Vui lòng nhập từ khoá loại quán trước khi tìm điểm hẹn.',
+            recoverableToEmbed: false,
+          },
+        }));
+        return;
+      }
 
+      trackOriginsReadyIfNeeded(current.origins);
       const seq = ++searchSeq;
       const searchTerm = getSearchTerm(current.selectedCategory, current.customQuery);
       const midpoint = computeFairMidpoint(current.origins, current.city, searchTerm);
@@ -382,8 +431,12 @@ export function createLiveHandlers(deps: LiveControllerDeps): MidspotActions {
         status: 'loading',
         error: null,
         midpoint,
+        venues: [],
+        selectedVenueId: null,
+        zaloSummaryText: '',
         exactEtaUsed: false,
         exactEtaReducedFromCount: null,
+        isExactEtaLoading: false,
       }));
 
       void (async () => {
@@ -438,7 +491,7 @@ export function createLiveHandlers(deps: LiveControllerDeps): MidspotActions {
         deps.pulseTracker.track('midpoint_searched', {
           origin_count: current.origins.length,
           category_id: current.selectedCategory,
-          map_mode: current.mapMode,
+          map_mode: 'dynamic',
         });
 
         deps.setState((prev) => ({
@@ -464,6 +517,10 @@ export function createLiveHandlers(deps: LiveControllerDeps): MidspotActions {
         return;
       }
 
+      const etaSeq = searchSeq;
+      const startCity = current.city;
+      const originSig = current.origins.map((o) => o.id).join(',');
+
       deps.setState((prev) => ({
         ...prev,
         isExactEtaLoading: true,
@@ -471,11 +528,23 @@ export function createLiveHandlers(deps: LiveControllerDeps): MidspotActions {
       }));
 
       void (async () => {
+        const isStale = () => {
+          const latest = deps.getState();
+          return (
+            etaSeq !== searchSeq ||
+            latest.city !== startCity ||
+            latest.origins.map((o) => o.id).join(',') !== originSig
+          );
+        };
+
         const token = await deps.turnstileClient.getToken('exact_eta');
+        if (isStale()) return;
+
         if (deps.turnstileClient.isEnabled && !token) {
           deps.pulseTracker.track('quota_fallback_triggered', { reason: 'turnstile' });
           deps.setState((prev) => ({
             ...prev,
+            status: 'error',
             isExactEtaLoading: false,
             error: {
               code: 'TURNSTILE_REQUIRED',
@@ -493,6 +562,8 @@ export function createLiveHandlers(deps: LiveControllerDeps): MidspotActions {
           turnstileToken: token ?? '',
         });
 
+        if (isStale()) return;
+
         if (!result.ok) {
           if (result.error.code === 'QUOTA_EXCEEDED' || result.error.code === 'RATE_LIMITED') {
             deps.pulseTracker.track('quota_fallback_triggered', {
@@ -503,6 +574,7 @@ export function createLiveHandlers(deps: LiveControllerDeps): MidspotActions {
           }
           deps.setState((prev) => ({
             ...prev,
+            status: 'error',
             isExactEtaLoading: false,
             error: result.error,
           }));
