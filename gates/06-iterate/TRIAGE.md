@@ -1,0 +1,25 @@
+---
+stage: 06-iterate
+date: 2026-11-30
+status: in-progress
+owners: PM + QA
+---
+
+# TRIAGE — midspot (S6 Iterate)
+
+> **Quy tắc append-only (`docs/stages.md`):** Chỉ thêm dòng mới kèm ngày ở cuối bảng bên dưới. Không sửa hoặc xoá các dòng lịch sử cũ.
+
+## 1. Thang phân loại ưu tiên & hành động tương ứng
+
+| Mức | Dấu hiệu sự cố | Hành động bắt buộc |
+|---|---|---|
+| **P0** | Gãy luồng tìm quán trên production, vượt trần chi phí Google Cloud hoặc phát sinh vi phạm ToS/PII | Ngắt ngay về `$0` Maps Embed (`QPD = 0`) hoặc chạy `wrangler rollback` theo `gates/05-launch/LAUNCH-READINESS.md` trước khi mở nhánh sửa |
+| **P1** | Gãy WebView Zalo/Messenger trên iOS/Android thật, sai liên kết Google Maps hoặc hỏng Turnstile trên domain thật | Mở nhánh `fix/<slug>`, sửa kèm test hồi quy ở `tests/*` và giữ con trỏ pipeline minh bạch |
+| **P2** | Lệch chi tiết UI nhỏ hoặc bổ sung thêm mốc quận/giao lộ TP.HCM và Hà Nội | Gom theo lô vào bản cập nhật `v1.1` trên nhánh `feat/*` |
+| **P3** | Đề xuất tính năng mới (chia sẻ phòng bình chọn, lọc giờ mở cửa trên key chung) | Đối chiếu mục *Ba thứ KHÔNG làm* trong `gates/ONE-PAGER.md` trước khi duyệt mở lại `01-spec` |
+
+## 2. Nhật ký sự cố thực địa (append-only)
+
+| Ngày | Mức | Nguồn báo | Mô tả sự cố / Đề xuất | Trạng thái & PR sửa |
+|---|---|---|---|---|
+| 2026-11-30 | — | Khởi tạo S6 | Chưa có sự cố thực địa (ứng dụng vừa khởi tạo S6 sau bước chuẩn bị phát hành cục bộ, chưa deploy live). | Open — theo dõi khi phát hành |
