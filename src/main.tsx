@@ -58,16 +58,23 @@ function createMockActions(
 ): MidspotActions {
   return {
     onSelectCity: (city) =>
-      setState((s) =>
-        calculatePreview({
-          ...s,
-          city,
-          origins: CURATED_PRESETS[city].slice(0, 2),
-          venues: [],
-          midpoint: null,
-          status: 'idle',
-        }),
-      ),
+      setState((s) => ({
+        ...s,
+        city,
+        status: 'idle',
+        mapMode: 'dynamic',
+        origins: CURATED_PRESETS[city].slice(0, 2),
+        autocompleteQuery: '',
+        autocompleteSuggestions: [],
+        midpoint: null,
+        venues: [],
+        selectedVenueId: null,
+        exactEtaUsed: false,
+        exactEtaReducedFromCount: null,
+        isExactEtaLoading: false,
+        zaloSummaryText: '',
+        error: null,
+      })),
     onAddOriginPreset: (presetId) =>
       setState((s) => {
         if (s.origins.length >= LIMITS.MAX_ORIGINS) return s;
@@ -115,12 +122,17 @@ function createMockActions(
     onRemoveOrigin: (originId) =>
       setState((s) => updatePreviewOrigins(s, s.origins.filter((o) => o.id !== originId))),
     onSelectCategory: (selectedCategory) =>
-      setState((s) => calculatePreview({ ...s, selectedCategory })),
+      setState((s) => {
+        if (s.midpoint && (selectedCategory !== 'custom' || s.customQuery.trim().length > 0)) {
+          return calculatePreview({ ...s, selectedCategory });
+        }
+        return { ...s, selectedCategory, error: null };
+      }),
     onChangeCustomQuery: (customQuery) =>
       setState((s) =>
-        s.selectedCategory === 'custom' && s.midpoint
+        s.selectedCategory === 'custom' && s.midpoint && customQuery.trim().length > 0
           ? calculatePreview({ ...s, customQuery })
-          : { ...s, customQuery },
+          : { ...s, customQuery, error: null },
       ),
     onSearchMidpoint: () => setState(calculatePreview),
     onCheckExactEta: () =>
