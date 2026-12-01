@@ -2,7 +2,8 @@ import { LIMITS, type MidspotViewState } from '../contracts/midspot.ts';
 import { rankVenuesByFairness } from '../core/fairness.ts';
 import { computeFairMidpoint, haversineKm } from '../core/geometry.ts';
 import { formatZaloSummary } from '../core/zaloSummary.ts';
-import { MOCK_VENUES_HCMC, PLACE_CATEGORIES } from './midspotFixtures.ts';
+import { PLACE_CATEGORIES } from './midspotFixtures.ts';
+import { PREVIEW_VENUES_BY_CITY, PREVIEW_VENUE_KEYWORDS } from './previewVenues.ts';
 
 export const directDistanceKm = haversineKm;
 
@@ -26,14 +27,32 @@ export function calculatePreview(state: MidspotViewState): MidspotViewState {
   }
 
   const category = PLACE_CATEGORIES.find(({ id }) => id === selectedCategory);
-  const custom = normalize(customQuery);
+  if (selectedCategory === 'custom' && !customQuery.trim()) {
+    return {
+      ...cleared,
+      status: 'error',
+      error: {
+        code: 'NETWORK_ERROR',
+        messageVi: 'Vui lòng nhập từ khoá loại quán trước khi tìm điểm hẹn.',
+        recoverableToEmbed: false,
+      },
+    };
+  }
+
+  const customTokens = normalize(customQuery).split(/\s+/).filter(Boolean);
   const searchTerm = selectedCategory === 'custom' ? customQuery.trim() : category?.defaultQuery;
   const midpoint = computeFairMidpoint(origins, city, searchTerm);
 
-  const filtered = (city === 'hcmc' ? MOCK_VENUES_HCMC : []).filter((venue) =>
-    selectedCategory === 'custom'
-      ? Boolean(custom && normalize(venue.name).includes(custom))
-      : category?.includedTypes.includes(venue.primaryType));
+  const cityVenues = PREVIEW_VENUES_BY_CITY[city] ?? [];
+  const filtered = cityVenues.filter((venue) => {
+    if (selectedCategory !== 'custom') {
+      return Boolean(category?.includedTypes.includes(venue.primaryType));
+    }
+    const searchable = normalize(
+      `${venue.name} ${venue.shortAddress} ${venue.primaryType.replaceAll('_', ' ')} ${PREVIEW_VENUE_KEYWORDS[venue.placeId] ?? ''}`,
+    );
+    return customTokens.every((token) => searchable.includes(token));
+  });
   const venues = rankVenuesByFairness(filtered, origins, city, LIMITS.MAX_VENUES_PER_SEARCH);
 
   return {
