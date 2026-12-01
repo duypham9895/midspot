@@ -626,6 +626,26 @@ small { font-size: var(--text-sm); }
 .meeting-links summary, .meeting-links a { display: list-item; min-block-size: 44px; padding-block: 9px; color: var(--accent); cursor: pointer; }
 .meeting-links a { display: block; border-block-start: 1px solid var(--rule); }
 
+.midpoint-summary-meta { margin-block-start: -4px; }
+.midpoint-primary-cta { inline-size: 100%; }
+
+.map-back-btn {
+  position: absolute;
+  inset: 10px auto auto 10px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--rule-ui);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  box-shadow: var(--shadow-pill);
+}
+
 @media (max-width: 360px) {
   .venue-links, .result-actions { grid-template-columns: minmax(0, 1fr); }
 }
@@ -635,6 +655,7 @@ small { font-size: var(--text-sm); }
     grid-template-rows: minmax(0, 1fr);
   }
   .midspot[data-sheet-expanded="true"] .map-region { display: none; }
+  .midspot[data-embed-open="true"] .map-region { block-size: clamp(240px, 38dvh, 360px); }
   .map-stage:has(.meeting-routes) { block-size: clamp(240px, 32dvh, 380px); }
 }
 
@@ -684,10 +705,13 @@ small { font-size: var(--text-sm); }
     inset: auto auto 14px 412px;
     max-inline-size: calc(100% - 426px);
   }
+  .map-back-btn {
+    inset: 14px auto auto 412px;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .icon-button:hover, .city-button:hover, .sheet-toggle:hover { background: var(--bg-elevated); color: var(--fg-primary); }
+  .icon-button:hover, .city-button:hover, .sheet-toggle:hover, .map-back-btn:hover { background: var(--bg-elevated); color: var(--fg-primary); }
   .pill:hover:not(:disabled), .suggestions button:hover:not(:disabled) { background: var(--rule); }
   .category[aria-pressed="true"]:hover { background: var(--cta-bg); color: var(--cta-fg); }
   .cta-btn:hover:not(:disabled) { opacity: 0.9; }

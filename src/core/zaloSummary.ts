@@ -1,5 +1,26 @@
-import type { CityId, VenueCandidate } from '../contracts/midspot.ts';
+import type { CityId, EtaEntry, MidpointCenter, VenueCandidate } from '../contracts/midspot.ts';
 import { buildPlaceMapsUrl } from './googleMapsLinks.ts';
+
+/** Formats a computed fair midpoint, per-origin ETAs, and Google Maps search link into a Zalo group invite. */
+export function formatMidpointZaloSummary(
+  midpoint: MidpointCenter,
+  etas: readonly EtaEntry[],
+  searchLabel: string,
+  mapsSearchUrl: string,
+): string {
+  if (etas.length === 0) return '';
+  const maxMinutes = Math.max(...etas.map((e) => e.durationMinutes));
+  const minMinutes = Math.min(...etas.map((e) => e.durationMinutes));
+  const spreadMinutes = Math.max(0, maxMinutes - minMinutes);
+  const breakdown = etas.map((e) => `${e.originLabel} (${e.durationMinutes}p)`).join(' · ');
+  const riverNote = midpoint.crossesMajorRiver ? ' · Có qua cầu' : '';
+  return [
+    `[Midspot] Điểm hẹn công bằng quanh ${midpoint.zoneLabel} (${searchLabel}):`,
+    `• Xa nhất ${maxMinutes} phút · chênh ${spreadMinutes}p${riverNote}`,
+    `• Từ các mốc: ${breakdown}`,
+    `• Xem quán quanh tâm: ${mapsSearchUrl}`,
+  ].join('\n');
+}
 
 /** Formats top fair venue picks into a concise Vietnamese Zalo group message. */
 export function formatZaloSummary(

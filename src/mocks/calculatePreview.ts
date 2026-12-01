@@ -1,15 +1,10 @@
 import { LIMITS, type MidspotViewState } from '../contracts/midspot.ts';
-import { rankVenuesByFairness } from '../core/fairness.ts';
-import { computeFairMidpoint, haversineKm } from '../core/geometry.ts';
-import { formatZaloSummary } from '../core/zaloSummary.ts';
+import { estimateHeuristicEta } from '../core/fairness.ts';
+import { buildMidpointMapsSearchUrl, computeFairMidpoint, haversineKm } from '../core/geometry.ts';
+import { formatMidpointZaloSummary } from '../core/zaloSummary.ts';
 import { PLACE_CATEGORIES } from './midspotFixtures.ts';
-import { PREVIEW_VENUES_BY_CITY, PREVIEW_VENUE_KEYWORDS } from './previewVenues.ts';
 
 export const directDistanceKm = haversineKm;
-
-function normalize(value: string) {
-  return value.trim().toLocaleLowerCase('vi').normalize('NFD').replace(/\p{Diacritic}/gu, '').replaceAll('đ', 'd');
-}
 
 export function calculatePreview(state: MidspotViewState): MidspotViewState {
   const cleared = {
@@ -39,28 +34,24 @@ export function calculatePreview(state: MidspotViewState): MidspotViewState {
     };
   }
 
-  const customTokens = normalize(customQuery).split(/\s+/).filter(Boolean);
-  const searchTerm = selectedCategory === 'custom' ? customQuery.trim() : category?.defaultQuery;
-  const midpoint = computeFairMidpoint(origins, city, searchTerm);
+  const searchTerm = selectedCategory === 'custom'
+    ? customQuery.trim()
+    : (category?.defaultQuery || 'địa điểm');
+  const searchLabel = selectedCategory === 'custom'
+    ? customQuery.trim()
+    : (category?.labelVi || 'Địa điểm');
 
-  const cityVenues = PREVIEW_VENUES_BY_CITY[city] ?? [];
-  const filtered = cityVenues.filter((venue) => {
-    if (selectedCategory !== 'custom') {
-      return Boolean(category?.includedTypes.includes(venue.primaryType));
-    }
-    const searchable = normalize(
-      `${venue.name} ${venue.shortAddress} ${venue.primaryType.replaceAll('_', ' ')} ${PREVIEW_VENUE_KEYWORDS[venue.placeId] ?? ''}`,
-    );
-    return customTokens.every((token) => searchable.includes(token));
-  });
-  const venues = rankVenuesByFairness(filtered, origins, city, LIMITS.MAX_VENUES_PER_SEARCH);
+  const midpoint = computeFairMidpoint(origins, city, searchTerm);
+  const etas = origins.map((origin) => estimateHeuristicEta(origin, midpoint, city));
+  const mapsSearchUrl = buildMidpointMapsSearchUrl(midpoint, searchTerm);
+  const zaloSummaryText = formatMidpointZaloSummary(midpoint, etas, searchLabel, mapsSearchUrl);
 
   return {
     ...cleared,
-    status: venues.length ? 'success' : 'empty',
+    status: 'success',
     midpoint,
-    venues,
-    selectedVenueId: venues[0]?.placeId ?? null,
-    zaloSummaryText: formatZaloSummary(venues, midpoint.zoneLabel, city),
+    venues: [],
+    selectedVenueId: null,
+    zaloSummaryText,
   };
 }
