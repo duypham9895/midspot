@@ -72,6 +72,14 @@ type RouteStatus =
     total: number;
   };
 
+function safeSetSourceData(map: VietmapInstance, id: string, data: RouteFeatures) {
+  try {
+    map.getSource(id)?.setData(data);
+  } catch {
+    // Ignore when map.style has already been cleared during unmount.
+  }
+}
+
 function formatRouteDistance(distanceMeters: number) {
   return `${kmFormat.format(distanceMeters / 1000)} km`;
 }
@@ -304,7 +312,9 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
       originPins.current.clear();
       venuePins.current.clear();
       map.off('moveend', separateVenues);
-      markers.forEach(({ marker }) => marker.remove());
+      markers.forEach(({ marker }) => {
+        try { marker.remove(); } catch { /* Ignore cleanup after map.remove(). */ }
+      });
     };
   }, [city, runtime, origins, midpoint, venues]);
 
@@ -319,15 +329,15 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
   useEffect(() => {
     if (!runtime) return;
     const { sdk, map } = runtime;
-    map.getSource(routeSourceId)?.setData(emptyRoutes);
-    map.getSource(ringSourceId)?.setData(emptyRoutes);
+    safeSetSourceData(map, routeSourceId, emptyRoutes);
+    safeSetSourceData(map, ringSourceId, emptyRoutes);
     setActiveOriginId(null);
     setRouteResults([]);
 
     if (!routeVenue && midpoint && origins.length >= LIMITS.MIN_ORIGINS) {
       const center: [number, number] = [midpoint.lng, midpoint.lat];
       const ringCoords = buildRadiusRing(center, 1.5);
-      map.getSource(ringSourceId)?.setData({
+      safeSetSourceData(map, ringSourceId, {
         type: 'FeatureCollection',
         features: [
           {
@@ -359,7 +369,7 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
           geometry: { type: 'LineString', coordinates: route.coordinates },
         })),
       };
-      map.getSource(routeSourceId)?.setData(featureCollection);
+      safeSetSourceData(map, routeSourceId, featureCollection);
 
       const element = target.current;
       if (element?.clientWidth && element.clientHeight) {
@@ -380,8 +390,8 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
       });
 
       return () => {
-        map.getSource(routeSourceId)?.setData(emptyRoutes);
-        map.getSource(ringSourceId)?.setData(emptyRoutes);
+        safeSetSourceData(map, routeSourceId, emptyRoutes);
+        safeSetSourceData(map, ringSourceId, emptyRoutes);
       };
     }
 
@@ -446,7 +456,7 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
             geometry: { type: 'LineString', coordinates: route.coordinates },
           })),
       };
-      map.getSource(routeSourceId)?.setData(featureCollection);
+      safeSetSourceData(map, routeSourceId, featureCollection);
 
       const element = target.current;
       if (element?.clientWidth && element.clientHeight && nextResults.length > 0) {
@@ -469,7 +479,7 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
       });
     }).catch(() => {
       if (controller.signal.aborted) return;
-      map.getSource(routeSourceId)?.setData(emptyRoutes);
+      safeSetSourceData(map, routeSourceId, emptyRoutes);
       setRouteResults([]);
       setRouteStatus({
         kind: 'error',
@@ -482,8 +492,8 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
 
     return () => {
       controller.abort();
-      map.getSource(routeSourceId)?.setData(emptyRoutes);
-      map.getSource(ringSourceId)?.setData(emptyRoutes);
+      safeSetSourceData(map, routeSourceId, emptyRoutes);
+      safeSetSourceData(map, ringSourceId, emptyRoutes);
     };
   }, [runtime, routeVenue, routeVenueLabel, origins, midpoint, city]);
 
@@ -585,7 +595,9 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
       } catch {
         // Ignore cleanup failure.
       }
-      labelRecords.forEach(({ marker }) => marker.remove());
+      labelRecords.forEach(({ marker }) => {
+        try { marker.remove(); } catch { /* Ignore cleanup after map.remove(). */ }
+      });
     };
   }, [runtime, routeResults, routeVenue, midpoint, origins]);
 
