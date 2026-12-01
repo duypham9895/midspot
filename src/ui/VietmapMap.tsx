@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadVietmapSdk, type RouteFeatures, type VietmapInstance, type VietmapSdk } from './vietmapSdk';
 import { LIMITS, type MidspotViewState, type OriginPoint, type VenueCandidate } from '../contracts/midspot';
+import { estimateHeuristicEta } from '../core/fairness';
 
 const env = (import.meta as ImportMeta & { env: { VITE_VIETMAP_TILEMAP_KEY?: string } }).env;
 export const hasVietmapTilemapKey = Boolean(env.VITE_VIETMAP_TILEMAP_KEY?.trim());
@@ -10,6 +11,8 @@ const routeEndpoint = '/api/preview/vietmap-routes';
 const routeSourceId = 'midspot-venue-routes';
 const routeCasingLayerId = 'midspot-venue-routes-casing';
 const routeLineLayerId = 'midspot-venue-routes-line';
+const ringSourceId = 'midspot-midpoint-ring';
+const ringLayerId = 'midspot-midpoint-ring-line';
 const emptyRoutes: RouteFeatures = { type: 'FeatureCollection', features: [] };
 const routePalette = ['#0f766e', '#1d4ed8', '#b45309', '#7c3aed', '#be123c', '#0369a1'] as const;
 
@@ -32,9 +35,21 @@ interface MapPin {
   coordinates: [number, number];
   label: string;
   description: string;
-  kind: 'origin' | 'venue';
+  kind: 'origin' | 'midpoint' | 'venue';
   originId?: string;
   venueId?: string;
+}
+
+function buildRadiusRing(center: [number, number], radiusKm: number, steps = 48): [number, number][] {
+  const [lng, lat] = center;
+  const dLat = radiusKm / 111.32;
+  const dLng = radiusKm / (111.32 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  const ring: [number, number][] = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const theta = (i / steps) * Math.PI * 2;
+    ring.push([lng + Math.cos(theta) * dLng, lat + Math.sin(theta) * dLat]);
+  }
+  return ring;
 }
 
 interface MeasuredVenueRoute {
@@ -70,7 +85,7 @@ function formatRouteEta(durationMillis: number) {
 function polylineMidpoint(
   coordinates: [number, number][],
   fallbackOrigin: OriginPoint,
-  fallbackDest: VenueCandidate,
+  fallbackDest: { lat: number; lng: number },
   fraction = 0.5,
 ): [number, number] {
   if (coordinates.length < 2) {
@@ -150,6 +165,14 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
         if (!active) return;
         window.clearTimeout(timer);
         try {
+          instance.addSource(ringSourceId, { type: 'geojson', data: emptyRoutes });
+          instance.addLayer({
+            id: ringLayerId,
+            type: 'line',
+            source: ringSourceId,
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: { 'line-color': '#0f766e', 'line-width': 2, 'line-dasharray': [4, 3], 'line-opacity': 0.75 },
+          });
           instance.addSource(routeSourceId, { type: 'geojson', data: emptyRoutes });
           instance.addLayer({
             id: routeCasingLayerId,
@@ -180,7 +203,7 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
     };
   }, []);
 
-  const { city, origins, venues, selectedVenueId } = state;
+  const { city, origins, midpoint, venues, selectedVenueId } = state;
   const visibleVenues = venues.slice(0, LIMITS.MAX_VENUES_PER_SEARCH);
   const routeVenueIndex = routeVenue ? visibleVenues.findIndex((venue) => venue.placeId === routeVenue.placeId) : -1;
   const routeVenueLabel = routeVenueIndex >= 0 ? `Q${routeVenueIndex + 1}` : 'Quán';
@@ -195,6 +218,14 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
       kind: 'origin',
       originId: id,
     }));
+    if (midpoint) {
+      points.push({
+        coordinates: [midpoint.lng, midpoint.lat],
+        label: 'Tâm hẹn',
+        description: `Tâm hẹn công bằng: ${midpoint.zoneLabel}`,
+        kind: 'midpoint',
+      });
+    }
     venues.slice(0, LIMITS.MAX_VENUES_PER_SEARCH).forEach((venue, index) => points.push({
       coordinates: [venue.lng, venue.lat],
       label: `Q${index + 1}`,
@@ -275,7 +306,7 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
       map.off('moveend', separateVenues);
       markers.forEach(({ marker }) => marker.remove());
     };
-  }, [city, runtime, origins, venues]);
+  }, [city, runtime, origins, midpoint, venues]);
 
   useEffect(() => {
     venuePins.current.forEach((button, id) => {
@@ -289,8 +320,70 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
     if (!runtime) return;
     const { sdk, map } = runtime;
     map.getSource(routeSourceId)?.setData(emptyRoutes);
+    map.getSource(ringSourceId)?.setData(emptyRoutes);
     setActiveOriginId(null);
     setRouteResults([]);
+
+    if (!routeVenue && midpoint && origins.length >= LIMITS.MIN_ORIGINS) {
+      const center: [number, number] = [midpoint.lng, midpoint.lat];
+      const ringCoords = buildRadiusRing(center, 1.5);
+      map.getSource(ringSourceId)?.setData({
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            properties: { originId: 'midpoint-ring', color: '#0f766e' },
+            geometry: { type: 'LineString', coordinates: ringCoords },
+          },
+        ],
+      });
+
+      const nextResults: MeasuredVenueRoute[] = origins.map((origin, index) => {
+        const eta = estimateHeuristicEta(origin, midpoint, city);
+        return {
+          originId: origin.id,
+          originIndex: index + 1,
+          originLabel: origin.label,
+          color: routePalette[index % routePalette.length],
+          distanceMeters: Math.round(eta.distanceKm * 1000),
+          durationMillis: eta.durationMinutes * 60_000,
+          coordinates: [[origin.lng, origin.lat], center],
+        };
+      });
+
+      const featureCollection: RouteFeatures = {
+        type: 'FeatureCollection',
+        features: nextResults.map((route) => ({
+          type: 'Feature',
+          properties: { originId: route.originId, color: route.color },
+          geometry: { type: 'LineString', coordinates: route.coordinates },
+        })),
+      };
+      map.getSource(routeSourceId)?.setData(featureCollection);
+
+      const element = target.current;
+      if (element?.clientWidth && element.clientHeight) {
+        const bounds = new sdk.LngLatBounds();
+        origins.forEach((origin) => bounds.extend([origin.lng, origin.lat]));
+        bounds.extend(center);
+        ringCoords.forEach((coord) => bounds.extend(coord));
+        map.fitBounds(bounds, { padding: mapFitPadding(element), maxZoom: 16, duration: 0 });
+      }
+
+      setRouteResults(nextResults);
+      setRouteStatus({
+        kind: 'ready',
+        venueLabel: 'Tâm hẹn',
+        venueName: midpoint.zoneLabel,
+        measured: origins.length,
+        total: origins.length,
+      });
+
+      return () => {
+        map.getSource(routeSourceId)?.setData(emptyRoutes);
+        map.getSource(ringSourceId)?.setData(emptyRoutes);
+      };
+    }
 
     if (!routeVenue || origins.length === 0) {
       setRouteStatus(null);
@@ -390,12 +483,15 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
     return () => {
       controller.abort();
       map.getSource(routeSourceId)?.setData(emptyRoutes);
+      map.getSource(ringSourceId)?.setData(emptyRoutes);
     };
-  }, [runtime, routeVenue, routeVenueLabel, origins]);
+  }, [runtime, routeVenue, routeVenueLabel, origins, midpoint, city]);
 
   useEffect(() => {
-    if (!runtime || !routeVenue || routeResults.length === 0) return;
+    if (!runtime || (!routeVenue && !midpoint) || routeResults.length === 0) return;
     const { sdk, map } = runtime;
+    const targetPoint = routeVenue ?? midpoint!;
+    const targetName = routeVenue ? routeVenue.name : midpoint!.zoneLabel;
     const originById = new Map(origins.map((origin) => [origin.id, origin]));
     const events = new AbortController();
     const offsets: [number, number][] = [[0, 0], [0, -36], [0, 36], [72, 0], [-72, 0], [0, -72], [0, 72]];
@@ -405,7 +501,7 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
       if (!origin) return [];
       const km = formatRouteDistance(route.distanceMeters);
       const eta = formatRouteEta(route.durationMillis);
-      const anchorCoord = polylineMidpoint(route.coordinates, origin, routeVenue, 0.5);
+      const anchorCoord = polylineMidpoint(route.coordinates, origin, targetPoint, 0.5);
 
       const button = document.createElement('button');
       button.type = 'button';
@@ -413,7 +509,7 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
       button.setAttribute('aria-pressed', 'false');
       button.setAttribute(
         'aria-label',
-        `Tuyến mốc ${route.originIndex} (${route.originLabel}) đến ${routeVenue.name}: ${km}, ${eta}`,
+        `Tuyến mốc ${route.originIndex} (${route.originLabel}) đến ${targetName}: ${km}, ${eta}`,
       );
 
       const pill = document.createElement('span');
@@ -491,7 +587,7 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
       }
       labelRecords.forEach(({ marker }) => marker.remove());
     };
-  }, [runtime, routeResults, routeVenue, origins]);
+  }, [runtime, routeResults, routeVenue, midpoint, origins]);
 
   useEffect(() => {
     if (!runtime) return;

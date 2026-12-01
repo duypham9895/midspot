@@ -8,6 +8,7 @@ import { MapStage } from './MapStage';
 import { hasVietmapTilemapKey } from './VietmapMap';
 import { googleMapsConfig } from './googleMaps';
 import { VietmapMeetingRoutes } from './VietmapMeetingRoutes';
+import { MidpointSummary } from './MidpointSummary';
 import { VenueResults } from './VenueResults';
 
 export interface MidspotShellProps {
@@ -34,7 +35,12 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
   const [startedGoogleMap, setStartedGoogleMap] = useState(false);
   const [googleFailed, setGoogleFailed] = useState(false);
   const [embedForError, setEmbedForError] = useState<MidspotViewState['error']>(null);
+  const [showGoogleEmbed, setShowGoogleEmbed] = useState(false);
   const searchRequested = useRef(false);
+
+  useEffect(() => {
+    setShowGoogleEmbed(false);
+  }, [state.city, state.origins]);
   const hasResults = state.venues.length > 0 && state.status !== 'loading';
   const loading = state.status === 'loading';
   const atLimit = state.origins.length >= LIMITS.MAX_ORIGINS;
@@ -46,7 +52,7 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
   });
   const cityEmbed = `https://www.google.com/maps?${citySearch}&output=embed`;
   const recovering = state.status === 'error' && state.error?.recoverableToEmbed && embedForError === state.error;
-  const embedRequired = state.mapMode === 'embed' || Boolean(recovering);
+  const embedRequired = state.mapMode === 'embed' || Boolean(recovering) || (showGoogleEmbed && Boolean(state.midpoint));
   const cityMap = `https://www.google.com/maps?${new URLSearchParams({ q: cityName, output: 'embed' })}`;
   const useVietmap = Boolean(previewEstimate) && hasVietmapTilemapKey && !vietmapFailed && !embedRequired;
   const useGoogleMap = !useVietmap && !embedRequired && !googleFailed
@@ -93,12 +99,17 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
   }
 
   return (
-    <main className="midspot" data-sheet-expanded={state.mobileSheetExpanded}>
+    <main className="midspot" data-sheet-expanded={state.mobileSheetExpanded} data-embed-open={String(showGoogleEmbed && Boolean(state.midpoint))}>
       <div id="midspot-map" className="map-region">
         <MapStage state={state} embedUrl={embedUrl} useGoogleMap={useGoogleMap} useVietmap={useVietmap}
           keepGoogleMap={!googleFailed && (startedGoogleMap || useGoogleMap)}
           onGoogleFailure={() => setGoogleFailed(true)} onVietmapFailure={() => setVietmapFailed(true)}
           routeVenue={routeVenue} onSelectVenue={selectVenue} />
+        {showGoogleEmbed && state.midpoint && (
+          <button type="button" className="map-back-btn" onClick={() => setShowGoogleEmbed(false)}>
+            Quay lại xem mốc & tâm
+          </button>
+        )}
         {vietmapFailed && (
           <p className="map-fallback-chip" role="status">VIETMAP chưa tải được · đang xem Google Maps</p>
         )}
@@ -274,9 +285,16 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
             </div>
           )}
 
+          <MidpointSummary
+            state={state}
+            actions={actions}
+            showingEmbed={showGoogleEmbed && Boolean(state.midpoint)}
+            onToggleEmbed={() => setShowGoogleEmbed((current) => !current)}
+          />
+
           <VenueResults state={state} actions={{ ...actions, onSelectVenue: selectVenue }} />
 
-          {Boolean(previewEstimate) && useVietmap && state.midpoint && state.origins.length >= LIMITS.MIN_ORIGINS && (
+          {Boolean(previewEstimate) && useVietmap && state.venues.length > 0 && state.midpoint && state.origins.length >= LIMITS.MIN_ORIGINS && (
             <VietmapMeetingRoutes
               key={JSON.stringify([state.midpoint.lat, state.midpoint.lng, state.origins.map(({ id, lat, lng }) => [id, lat, lng])])}
               origins={state.origins} midpoint={state.midpoint} />

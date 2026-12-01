@@ -320,15 +320,23 @@ export function inferZoneLabel(point: GeoPoint, city: CityId): string {
   return `Gần ${best.label} · ${cityLabel}`;
 }
 
-/** Builds a quota-free Google Maps Embed URL centered around the computed midpoint. */
+/** Builds a quota-free Google Maps Embed URL centered strictly on the computed midpoint. */
 export function buildEmbedSearchUrl(center: GeoPoint, searchTerm?: string): string {
   const coords = `${center.lat.toFixed(6)},${center.lng.toFixed(6)}`;
   const trimmed = searchTerm?.trim() ?? '';
   const query = new URLSearchParams({
-    q: trimmed ? `${trimmed} gần ${coords}` : coords,
+    q: trimmed ? `${trimmed} near ${coords}` : coords,
+    ll: coords,
+    z: '15',
     output: 'embed',
   });
   return `https://www.google.com/maps?${query.toString()}`;
+}
+
+/** Builds an outbound Google Maps search URL centered strictly on the computed midpoint. */
+export function buildMidpointMapsSearchUrl(center: GeoPoint, searchTerm?: string): string {
+  const trimmed = searchTerm?.trim() || 'địa điểm';
+  return `https://www.google.com/maps/search/${encodeURIComponent(trimmed)}/@${center.lat.toFixed(6)},${center.lng.toFixed(6)},15z`;
 }
 
 /** Computes a land-safe Geometric Median midpoint plus river-crossing status and zone label. */
