@@ -7,6 +7,7 @@ import {
   quotaFallbackResponse,
 } from './googleProxy.ts';
 import { handlePulseRequest } from './pulse.ts';
+import { handleResolveShortUrl } from './resolveShortUrl.ts';
 import { verifyTurnstileToken } from './turnstile.ts';
 import type { WorkerDeps, WorkerEnv, WorkerExecutionContext } from './types.ts';
 
@@ -107,6 +108,16 @@ export async function handleWorkerRequest(
 
   if (request.method === 'POST' && path === '/v1/pulse') {
     return finish(await handlePulseRequest(request, env));
+  }
+
+  if (request.method === 'POST' && path === '/api/resolve-short-url') {
+    const body = await readJsonBody(request);
+    if (!body) return finish(jsonNoStore({ error: 'Invalid JSON payload' }, 400));
+
+    const allowed = await checkRateLimit(clientIp, 'autocomplete', env, deps);
+    if (!allowed) return finish(quotaFallbackResponse('worker_ip_cap'));
+
+    return finish(await handleResolveShortUrl(body, fetchFn));
   }
 
   if (request.method === 'POST' && (path === '/api/autocomplete' || path === '/api/place-point')) {

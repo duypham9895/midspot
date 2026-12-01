@@ -531,3 +531,116 @@ test('S4 regressions: null pulse -> 400, enum filter, malformed exact-eta -> 400
   assert.equal(ptData.origin.lat, 10.7717);
   assert.ok(acCalls[1].url.includes('sessionToken=uuid-s1'));
 });
+
+test('/api/resolve-short-url expands maps.app.goo.gl links, handles consent redirect, enforces SSRF allowlist & rate limit', async () => {
+  const env = makeEnv();
+  const expandedUrl =
+    'https://www.google.com/maps/place/Th%E1%BB%A7+Thi%C3%AAm+Lakeview+1/@10.7789188,106.7237575,20.25z/data=!4m6!3m5!1s0xa9144d50c34f2f0d:0x3ab2ab61075ef557!8m2!3d10.7791592!4d106.723533!16s%2Fg%2F11w8gpd271';
+
+  const fetchedUrls = [];
+  const shortRes = await handleWorkerRequest(
+    new Request('https://midspot.workers.dev/api/resolve-short-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.70' },
+      body: JSON.stringify({ url: 'https://maps.app.goo.gl/6j6YFx3KWeLVGr9f8' }),
+    }),
+    env,
+    undefined,
+    {
+      dailyCounter: new Map(),
+      fetchFn: async (url, init) => {
+        fetchedUrls.push({ url: String(url), redirect: init?.redirect });
+        return new Response(null, { status: 302, headers: { Location: expandedUrl } });
+      },
+    },
+  );
+  assert.equal(shortRes.status, 200);
+  const shortData = await shortRes.json();
+  assert.equal(shortData.origin.label, 'Thủ Thiêm Lakeview 1');
+  assert.ok(Math.abs(shortData.origin.lat - 10.7791592) < 1e-6);
+  assert.ok(Math.abs(shortData.origin.lng - 106.723533) < 1e-6);
+  assert.equal(shortData.origin.source, 'maps_url');
+  assert.equal(fetchedUrls[0].redirect, 'manual');
+
+  // Consent intermediate redirect
+  const consentRes = await handleWorkerRequest(
+    new Request('https://midspot.workers.dev/api/resolve-short-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.71' },
+      body: JSON.stringify({ url: 'https://goo.gl/maps/abc123' }),
+    }),
+    env,
+    undefined,
+    {
+      dailyCounter: new Map(),
+      fetchFn: async () =>
+        new Response(null, {
+          status: 302,
+          headers: {
+            Location: `https://consent.google.com/m?continue=${encodeURIComponent(expandedUrl)}`,
+          },
+        }),
+    },
+  );
+  assert.equal(consentRes.status, 200);
+  const consentData = await consentRes.json();
+  assert.equal(consentData.origin.label, 'Thủ Thiêm Lakeview 1');
+
+  // SSRF initial URL & redirect blocking (must never fetch disallowed hosts)
+  const blockedFetches = [];
+  for (const badUrl of [
+    'https://evil.com/maps',
+    'http://169.254.169.254/latest/meta-data/',
+    'https://maps.app.goo.gl@evil.com/abc',
+  ]) {
+    const blocked = await handleWorkerRequest(
+      new Request('https://midspot.workers.dev/api/resolve-short-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.72' },
+        body: JSON.stringify({ url: badUrl }),
+      }),
+      env,
+      undefined,
+      {
+        dailyCounter: new Map(),
+        fetchFn: async (u) => {
+          blockedFetches.push(String(u));
+          return new Response(null, { status: 200 });
+        },
+      },
+    );
+    assert.equal(blocked.status, 400);
+  }
+  assert.equal(blockedFetches.length, 0);
+
+  // SSRF redirect to disallowed host rejected at 422
+  const evilRedirect = await handleWorkerRequest(
+    new Request('https://midspot.workers.dev/api/resolve-short-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.73' },
+      body: JSON.stringify({ url: 'https://maps.app.goo.gl/6j6YFx3KWeLVGr9f8' }),
+    }),
+    env,
+    undefined,
+    {
+      dailyCounter: new Map(),
+      fetchFn: async () => new Response(null, { status: 302, headers: { Location: 'https://evil.com/steal' } }),
+    },
+  );
+  assert.equal(evilRedirect.status, 422);
+
+  // Rate limit enforced on /api/resolve-short-url
+  const limitedEnv = {
+    ...env,
+    MY_RATE_LIMITER: { limit: async () => ({ success: false }) },
+  };
+  const rateBlocked = await handleWorkerRequest(
+    new Request('https://midspot.workers.dev/api/resolve-short-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.74' },
+      body: JSON.stringify({ url: 'https://maps.app.goo.gl/6j6YFx3KWeLVGr9f8' }),
+    }),
+    limitedEnv,
+  );
+  assert.equal(rateBlocked.status, 429);
+});

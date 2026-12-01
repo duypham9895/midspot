@@ -343,4 +343,35 @@ test('S4 regressions: mergeExactEta preserves all N origins & ranks measured pic
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(raceHarness.getState().city, 'hanoi');
   assert.equal(raceHarness.getState().exactEtaUsed, false);
+
+  // Shortened maps.app.goo.gl link resolves asynchronously via workerClient.resolveShortMapsUrl
+  const shortHarness = makeHarness({
+    workerClient: {
+      searchVenues: async () => ({ ok: true, data: { venues: [], fieldMask: '' } }),
+      fetchExactEta: async () => ({
+        ok: true,
+        data: { entries: [], reducedFromCount: null, elementCount: 0, originIdsUsed: [] },
+      }),
+      resolveShortMapsUrl: async () => ({
+        ok: true,
+        data: {
+          resolvedUrl: 'https://www.google.com/maps/place/Th%E1%BB%A7+Thi%C3%AAm+Lakeview+1/',
+          origin: {
+            id: 'short-1',
+            label: 'Thủ Thiêm Lakeview 1',
+            lat: 10.7791592,
+            lng: 106.723533,
+            source: 'maps_url',
+          },
+        },
+      }),
+    },
+  });
+  shortHarness.actions.onPasteMapsUrl('https://maps.app.goo.gl/6j6YFx3KWeLVGr9f8');
+  await flushAsync();
+  assert.equal(
+    shortHarness.getState().origins.some((o) => o.label === 'Thủ Thiêm Lakeview 1'),
+    true,
+  );
+  assert.equal(shortHarness.getState().error, null);
 });

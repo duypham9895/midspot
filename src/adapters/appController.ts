@@ -11,7 +11,7 @@ import {
 } from '../contracts/midspot.ts';
 import { attachVenueFairness, rankVenuesByFairness } from '../core/fairness.ts';
 import { computeFairMidpoint } from '../core/geometry.ts';
-import { parseGoogleMapsOriginUrl } from '../core/urlParser.ts';
+import { isShortGoogleMapsUrl, parseGoogleMapsOriginUrl } from '../core/urlParser.ts';
 import { formatZaloSummary } from '../core/zaloSummary.ts';
 import { CURATED_PRESETS, PLACE_CATEGORIES } from '../mocks/midspotFixtures.ts';
 import type { AutocompleteCombinedResults } from './autocompleteAdapter.ts';
@@ -159,6 +159,9 @@ export interface LiveControllerDeps {
         originIdsUsed: string[];
       }>
     >;
+    resolveShortMapsUrl?(
+      url: string,
+    ): Promise<WorkerCallResult<{ origin: OriginPoint; resolvedUrl: string }>>;
   };
   autocompleteController: {
     search(
@@ -272,6 +275,40 @@ export function createLiveHandlers(deps: LiveControllerDeps): MidspotActions {
     },
 
     onPasteMapsUrl: (rawUrl) => {
+      if (isShortGoogleMapsUrl(rawUrl) && deps.workerClient.resolveShortMapsUrl) {
+        const pasteSeq = searchSeq;
+        const startCity = deps.getState().city;
+        deps.setState((prev) => ({ ...prev, error: null }));
+
+        void (async () => {
+          const resolved = await deps.workerClient.resolveShortMapsUrl!(rawUrl.trim());
+          if (pasteSeq !== searchSeq || deps.getState().city !== startCity) return;
+          if (!resolved.ok) {
+            deps.setState((prev) => ({
+              ...prev,
+              status: 'error',
+              error: resolved.error,
+            }));
+            return;
+          }
+          searchSeq += 1;
+          deps.setState((prev) => {
+            if (prev.origins.length >= LIMITS.MAX_ORIGINS) return prev;
+            const dup = prev.origins.some(
+              (o) =>
+                Math.abs(o.lat - resolved.data.origin.lat) < 1e-5 &&
+                Math.abs(o.lng - resolved.data.origin.lng) < 1e-5 &&
+                o.label === resolved.data.origin.label,
+            );
+            if (dup) return prev;
+            const nextOrigins = [...prev.origins, resolved.data.origin];
+            trackOriginsReadyIfNeeded(nextOrigins);
+            return applyOriginList(prev, nextOrigins);
+          });
+        })();
+        return;
+      }
+
       const parsed = parseGoogleMapsOriginUrl(rawUrl);
       if (!parsed.ok) {
         deps.setState((prev) => ({

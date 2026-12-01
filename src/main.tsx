@@ -16,7 +16,7 @@ import {
   type OriginPoint,
 } from './contracts/midspot';
 import { clampRouteMatrixBudget } from './core/fieldMaskGuard.ts';
-import { parseGoogleMapsOriginUrl } from './core/urlParser.ts';
+import { isShortGoogleMapsUrl, parseGoogleMapsOriginUrl } from './core/urlParser.ts';
 import { calculatePreview } from './mocks/calculatePreview';
 import {
   createMockScenario,
@@ -52,12 +52,16 @@ function updatePreviewOrigins(state: MidspotViewState, origins: readonly OriginP
   return state.midpoint ? calculatePreview({ ...state, origins }) : { ...state, origins };
 }
 
+const resolveShortClient = createWorkerClient();
+let mockPasteSeq = 0;
+
 function createMockActions(
   getState: () => MidspotViewState,
   setState: (updater: (prev: MidspotViewState) => MidspotViewState) => void,
 ): MidspotActions {
   return {
-    onSelectCity: (city) =>
+    onSelectCity: (city) => {
+      mockPasteSeq += 1;
       setState((s) => ({
         ...s,
         city,
@@ -74,7 +78,8 @@ function createMockActions(
         isExactEtaLoading: false,
         zaloSummaryText: '',
         error: null,
-      })),
+      }));
+    },
     onAddOriginPreset: (presetId) =>
       setState((s) => {
         if (s.origins.length >= LIMITS.MAX_ORIGINS) return s;
@@ -83,6 +88,37 @@ function createMockActions(
         return updatePreviewOrigins(s, [...s.origins, found]);
       }),
     onPasteMapsUrl: (rawUrl) => {
+      if (isShortGoogleMapsUrl(rawUrl)) {
+        const seq = mockPasteSeq;
+        const startCity = getState().city;
+        setState((s) => ({ ...s, error: null }));
+
+        void (async () => {
+          const resolved = await resolveShortClient.resolveShortMapsUrl(rawUrl.trim());
+          if (seq !== mockPasteSeq || getState().city !== startCity) return;
+          if (!resolved.ok) {
+            setState((s) => ({
+              ...s,
+              status: 'error',
+              error: resolved.error,
+            }));
+            return;
+          }
+          setState((s) => {
+            if (s.origins.length >= LIMITS.MAX_ORIGINS) return s;
+            const dup = s.origins.some(
+              (o) =>
+                Math.abs(o.lat - resolved.data.origin.lat) < 1e-5 &&
+                Math.abs(o.lng - resolved.data.origin.lng) < 1e-5 &&
+                o.label === resolved.data.origin.label,
+            );
+            if (dup) return s;
+            return updatePreviewOrigins({ ...s, error: null }, [...s.origins, resolved.data.origin]);
+          });
+        })();
+        return;
+      }
+
       const parsed = parseGoogleMapsOriginUrl(rawUrl);
       if (!parsed.ok) {
         setState((s) => ({
