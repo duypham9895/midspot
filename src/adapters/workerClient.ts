@@ -128,6 +128,10 @@ export function createWorkerClient(options?: {
       return postJson<{ origin: OriginPoint }>('/api/place-point', params);
     },
 
+    resolveShortMapsUrl(url: string) {
+      return postJson<{ origin: OriginPoint; resolvedUrl: string }>('/api/resolve-short-url', { url });
+    },
+
     searchVenues(params: {
       city: CityId;
       midpoint: GeoPoint;

@@ -69,6 +69,11 @@ function extractQueryParamCoords(rawUrl: string): { lat: number; lng: number } |
   return null;
 }
 
+/** Returns true when input is a shortened Google Maps URL needing server-side redirect expansion. */
+export function isShortGoogleMapsUrl(rawInput: string): boolean {
+  return SHORT_MAPS_HOST_RE.test(rawInput.trim());
+}
+
 /** Parses pasted Google Maps links or plain `lat, lng` coordinates into an OriginPoint without API calls. */
 export function parseGoogleMapsOriginUrl(
   rawInput: string,
