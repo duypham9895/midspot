@@ -1,8 +1,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { loadVietmapSdk, type RouteFeatures, type VietmapInstance, type VietmapSdk } from './vietmapSdk';
+import type { RoadRouteItem, RoadRouteVehicle } from '../adapters/workerClient';
 import { LIMITS, type MidspotViewState, type OriginPoint, type VenueCandidate } from '../contracts/midspot';
-import { estimateHeuristicEta } from '../core/fairness';
 
 const env = (import.meta as ImportMeta & { env: { VITE_VIETMAP_TILEMAP_KEY?: string } }).env;
 export const hasVietmapTilemapKey = Boolean(env.VITE_VIETMAP_TILEMAP_KEY?.trim());
@@ -124,9 +124,26 @@ function polylineMidpoint(
   return coordinates[Math.floor(coordinates.length / 2)];
 }
 
-export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
+export function VietmapMap({
+  state,
+  routeVenue,
+  roadRoutes = [],
+  roadRoutesLoading = false,
+  roadRoutesError = false,
+  vehicle = 'motorcycle',
+  activeOriginId: controlledActiveOriginId,
+  onSelectOrigin,
+  onFailure,
+  onSelectVenue,
+}: {
   state: MidspotViewState;
   routeVenue?: VenueCandidate;
+  roadRoutes?: readonly RoadRouteItem[];
+  roadRoutesLoading?: boolean;
+  roadRoutesError?: boolean;
+  vehicle?: RoadRouteVehicle;
+  activeOriginId?: string | null;
+  onSelectOrigin?: (id: string | null) => void;
   onFailure: () => void;
   onSelectVenue: (id: string) => void;
 }) {
@@ -135,7 +152,15 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
   const [runtime, setRuntime] = useState<{ sdk: VietmapSdk; map: VietmapInstance }>();
   const [routeResults, setRouteResults] = useState<MeasuredVenueRoute[]>([]);
   const [routeStatus, setRouteStatus] = useState<RouteStatus>(null);
-  const [activeOriginId, setActiveOriginId] = useState<string | null>(null);
+  const [internalActiveOriginId, setInternalActiveOriginId] = useState<string | null>(null);
+  const activeOriginId = controlledActiveOriginId !== undefined ? controlledActiveOriginId : internalActiveOriginId;
+  const selectOriginRef = useRef(onSelectOrigin);
+  selectOriginRef.current = onSelectOrigin;
+  function updateActiveOrigin(nextOrUpdater: string | null | ((current: string | null) => string | null)) {
+    const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(activeOriginId) : nextOrUpdater;
+    if (selectOriginRef.current) selectOriginRef.current(next);
+    else setInternalActiveOriginId(next);
+  }
   const failure = useRef(onFailure);
   const selectVenue = useRef(onSelectVenue);
   const originPins = useRef(new Map<string, HTMLElement>());
@@ -331,7 +356,6 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
     const { sdk, map } = runtime;
     safeSetSourceData(map, routeSourceId, emptyRoutes);
     safeSetSourceData(map, ringSourceId, emptyRoutes);
-    setActiveOriginId(null);
     setRouteResults([]);
 
     if (!routeVenue && midpoint && origins.length >= LIMITS.MIN_ORIGINS) {
@@ -348,17 +372,42 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
         ],
       });
 
-      const nextResults: MeasuredVenueRoute[] = origins.map((origin, index) => {
-        const eta = estimateHeuristicEta(origin, midpoint, city);
-        return {
+      const element = target.current;
+      if (roadRoutesLoading) {
+        if (element?.clientWidth && element.clientHeight) {
+          const bounds = new sdk.LngLatBounds();
+          origins.forEach((origin) => bounds.extend([origin.lng, origin.lat]));
+          bounds.extend(center);
+          ringCoords.forEach((coord) => bounds.extend(coord));
+          map.fitBounds(bounds, { padding: mapFitPadding(element), maxZoom: 16, duration: 0 });
+        }
+        setRouteStatus({
+          kind: 'loading',
+          venueLabel: vehicle === 'car' ? 'tâm hẹn (Ô tô)' : 'tâm hẹn (Xe máy)',
+          venueName: midpoint.zoneLabel,
+          measured: 0,
+          total: origins.length,
+        });
+        return () => {
+          safeSetSourceData(map, routeSourceId, emptyRoutes);
+          safeSetSourceData(map, ringSourceId, emptyRoutes);
+        };
+      }
+
+      const byOriginId = new Map(roadRoutes.map((item) => [item.id, item.metrics]));
+      const nextResults: MeasuredVenueRoute[] = [];
+      origins.forEach((origin, index) => {
+        const metrics = byOriginId.get(origin.id);
+        if (!metrics || !Array.isArray(metrics.coordinates) || metrics.coordinates.length < 2) return;
+        nextResults.push({
           originId: origin.id,
           originIndex: index + 1,
           originLabel: origin.label,
           color: routePalette[index % routePalette.length],
-          distanceMeters: Math.round(eta.distanceKm * 1000),
-          durationMillis: eta.durationMinutes * 60_000,
-          coordinates: [[origin.lng, origin.lat], center],
-        };
+          distanceMeters: metrics.distanceMeters,
+          durationMillis: metrics.durationMillis,
+          coordinates: metrics.coordinates,
+        });
       });
 
       const featureCollection: RouteFeatures = {
@@ -371,21 +420,26 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
       };
       safeSetSourceData(map, routeSourceId, featureCollection);
 
-      const element = target.current;
       if (element?.clientWidth && element.clientHeight) {
         const bounds = new sdk.LngLatBounds();
         origins.forEach((origin) => bounds.extend([origin.lng, origin.lat]));
         bounds.extend(center);
         ringCoords.forEach((coord) => bounds.extend(coord));
+        nextResults.forEach((route) => route.coordinates.forEach((coord) => bounds.extend(coord)));
         map.fitBounds(bounds, { padding: mapFitPadding(element), maxZoom: 16, duration: 0 });
       }
 
+      const modeLabel = vehicle === 'car' ? 'Ô tô' : 'Xe máy';
       setRouteResults(nextResults);
       setRouteStatus({
-        kind: 'ready',
-        venueLabel: 'Tâm hẹn',
+        kind: nextResults.length === origins.length
+          ? 'ready'
+          : nextResults.length > 0
+            ? 'partial'
+            : (roadRoutesError ? 'error' : 'loading'),
+        venueLabel: `${modeLabel} · Tâm hẹn`,
         venueName: midpoint.zoneLabel,
-        measured: origins.length,
+        measured: nextResults.length,
         total: origins.length,
       });
 
@@ -495,7 +549,7 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
       safeSetSourceData(map, routeSourceId, emptyRoutes);
       safeSetSourceData(map, ringSourceId, emptyRoutes);
     };
-  }, [runtime, routeVenue, routeVenueLabel, origins, midpoint, city]);
+  }, [runtime, routeVenue, routeVenueLabel, origins, midpoint, city, roadRoutes, roadRoutesLoading, roadRoutesError, vehicle]);
 
   useEffect(() => {
     if (!runtime || (!routeVenue && !midpoint) || routeResults.length === 0) return;
@@ -540,7 +594,7 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
       routeLabelEls.current.set(route.originId, button);
       button.addEventListener('click', (event) => {
         event.stopPropagation();
-        setActiveOriginId((current) => (current === route.originId ? null : route.originId));
+        updateActiveOrigin((current) => (current === route.originId ? null : route.originId));
       }, { signal: events.signal });
 
       const marker = new sdk.Marker({ element: button, anchor: 'center' })
@@ -565,7 +619,7 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
 
     const handleLayerClick = (event: { features?: { properties?: { originId?: string } }[] }) => {
       const clickedId = event.features?.[0]?.properties?.originId;
-      if (clickedId) setActiveOriginId((current) => (current === clickedId ? null : clickedId));
+      if (clickedId) updateActiveOrigin((current) => (current === clickedId ? null : clickedId));
     };
     const handleLayerEnter = () => {
       const canvas = map.getCanvas?.();
@@ -646,7 +700,7 @@ export function VietmapMap({ state, routeVenue, onFailure, onSelectVenue }: {
             {routeStatus.kind === 'error' && `Chưa đo được tuyến đến ${routeStatus.venueLabel}`}
           </span>
           {activeOriginId && routeResults.length > 1 && (
-            <button type="button" className="vietmap-route-reset" onClick={() => setActiveOriginId(null)}>
+            <button type="button" className="vietmap-route-reset" onClick={() => updateActiveOrigin(null)}>
               Hiện cả {routeResults.length} tuyến
             </button>
           )}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { RoadRouteItem, RoadRouteVehicle } from '../adapters/workerClient';
 import {
   LIMITS, MIDSPOT_TEST_IDS as ids, type MidspotActions, type MidspotViewState,
 } from '../contracts/midspot';
@@ -36,11 +37,64 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
   const [googleFailed, setGoogleFailed] = useState(false);
   const [embedForError, setEmbedForError] = useState<MidspotViewState['error']>(null);
   const [showGoogleEmbed, setShowGoogleEmbed] = useState(false);
+  const [vehicle, setVehicle] = useState<RoadRouteVehicle>('motorcycle');
+  const [activeRouteOriginId, setActiveRouteOriginId] = useState<string | null>(null);
+  const [roadRoutesState, setRoadRoutesState] = useState<{
+    loading: boolean;
+    error: boolean;
+    results: readonly RoadRouteItem[];
+  }>({ loading: false, error: false, results: [] });
   const searchRequested = useRef(false);
 
   useEffect(() => {
     setShowGoogleEmbed(false);
   }, [state.city, state.origins]);
+
+  const midpointLat = state.midpoint?.lat;
+  const midpointLng = state.midpoint?.lng;
+  useEffect(() => {
+    setActiveRouteOriginId(null);
+    if (
+      !state.midpoint ||
+      state.venues.length > 0 ||
+      state.origins.length < LIMITS.MIN_ORIGINS ||
+      midpointLat === undefined ||
+      midpointLng === undefined
+    ) {
+      setRoadRoutesState({ loading: false, error: false, results: [] });
+      return;
+    }
+
+    const controller = new AbortController();
+    setRoadRoutesState({ loading: true, error: false, results: [] });
+
+    void fetch('/api/road-routes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        origins: state.origins.map(({ id, lat, lng }) => ({ id, lat, lng })),
+        destination: { lat: midpointLat, lng: midpointLng },
+        vehicle,
+      }),
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error('Road routes failed');
+        return (await res.json()) as { vehicle: RoadRouteVehicle; results?: RoadRouteItem[] };
+      })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        const results = Array.isArray(data.results) ? data.results : [];
+        const hasAny = results.some((item) => Boolean(item.metrics && item.metrics.coordinates.length >= 2));
+        setRoadRoutesState({ loading: false, error: !hasAny, results });
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setRoadRoutesState({ loading: false, error: true, results: [] });
+      });
+
+    return () => controller.abort();
+  }, [midpointLat, midpointLng, state.origins, state.venues.length, vehicle]);
   const hasResults = state.venues.length > 0 && state.status !== 'loading';
   const loading = state.status === 'loading';
   const atLimit = state.origins.length >= LIMITS.MAX_ORIGINS;
@@ -103,6 +157,12 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
       <div id="midspot-map" className="map-region">
         <MapStage state={state} embedUrl={embedUrl} useGoogleMap={useGoogleMap} useVietmap={useVietmap}
           keepGoogleMap={!googleFailed && (startedGoogleMap || useGoogleMap)}
+          roadRoutes={roadRoutesState.results}
+          roadRoutesLoading={roadRoutesState.loading}
+          roadRoutesError={roadRoutesState.error}
+          vehicle={vehicle}
+          activeOriginId={activeRouteOriginId}
+          onSelectOrigin={setActiveRouteOriginId}
           onGoogleFailure={() => setGoogleFailed(true)} onVietmapFailure={() => setVietmapFailed(true)}
           routeVenue={routeVenue} onSelectVenue={selectVenue} />
         {showGoogleEmbed && state.midpoint && (
@@ -290,6 +350,13 @@ export function MidspotShell({ state, actions, previewEstimate }: MidspotShellPr
             actions={actions}
             showingEmbed={showGoogleEmbed && Boolean(state.midpoint)}
             onToggleEmbed={() => setShowGoogleEmbed((current) => !current)}
+            vehicle={vehicle}
+            onChangeVehicle={setVehicle}
+            roadRoutes={roadRoutesState.results}
+            roadRoutesLoading={roadRoutesState.loading}
+            roadRoutesError={roadRoutesState.error}
+            activeOriginId={activeRouteOriginId}
+            onSelectOrigin={setActiveRouteOriginId}
           />
 
           <VenueResults state={state} actions={{ ...actions, onSelectVenue: selectVenue }} />

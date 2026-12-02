@@ -8,6 +8,7 @@ import {
 } from './googleProxy.ts';
 import { handlePulseRequest } from './pulse.ts';
 import { handleResolveShortUrl } from './resolveShortUrl.ts';
+import { handleRoadRoutes } from './roadRoutes.ts';
 import { verifyTurnstileToken } from './turnstile.ts';
 import type { WorkerDeps, WorkerEnv, WorkerExecutionContext } from './types.ts';
 
@@ -118,6 +119,16 @@ export async function handleWorkerRequest(
     if (!allowed) return finish(quotaFallbackResponse('worker_ip_cap'));
 
     return finish(await handleResolveShortUrl(body, fetchFn));
+  }
+
+  if (request.method === 'POST' && path === '/api/road-routes') {
+    const body = await readJsonBody(request);
+    if (!body) return finish(jsonNoStore({ error: 'Invalid JSON payload' }, 400));
+
+    const allowed = await checkRateLimit(clientIp, 'autocomplete', env, deps);
+    if (!allowed) return finish(quotaFallbackResponse('worker_ip_cap'));
+
+    return finish(await handleRoadRoutes(body, env, fetchFn));
   }
 
   if (request.method === 'POST' && (path === '/api/autocomplete' || path === '/api/place-point')) {

@@ -644,3 +644,133 @@ test('/api/resolve-short-url expands maps.app.goo.gl links, handles consent redi
   );
   assert.equal(rateBlocked.status, 429);
 });
+
+test('/api/road-routes returns curved street geometry, calibrates car vs motorcycle, falls back to backup mirror, and rejects invalid/limited requests', async () => {
+  const env = makeEnv();
+  const streetGeometry = [
+    [106.7176, 10.7294],
+    [106.7155, 10.7412],
+    [106.7118, 10.7534],
+    [106.7060, 10.7680],
+  ];
+
+  // Motorcycle request succeeds on primary OSRM
+  const motoRes = await handleWorkerRequest(
+    new Request('https://midspot.workers.dev/api/road-routes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.80' },
+      body: JSON.stringify({
+        vehicle: 'motorcycle',
+        destination: { lat: 10.768, lng: 106.706 },
+        origins: [{ id: 'q7', lat: 10.7294, lng: 106.7176 }],
+      }),
+    }),
+    env,
+    undefined,
+    {
+      dailyCounter: new Map(),
+      fetchFn: async () =>
+        new Response(
+          JSON.stringify({
+            code: 'Ok',
+            routes: [{ distance: 5643.5, duration: 407.1, geometry: { coordinates: streetGeometry } }],
+          }),
+          { status: 200 },
+        ),
+    },
+  );
+  assert.equal(motoRes.status, 200);
+  const motoData = await motoRes.json();
+  assert.equal(motoData.vehicle, 'motorcycle');
+  assert.equal(motoData.results.length, 1);
+  assert.equal(motoData.results[0].metrics.coordinates.length, 4);
+  assert.equal(motoData.results[0].metrics.distanceMeters, 5644);
+
+  // Car calibration is slower than motorcycle on same route, and falls back when primary 503
+  const calledHosts = [];
+  const carRes = await handleWorkerRequest(
+    new Request('https://midspot.workers.dev/api/road-routes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.81' },
+      body: JSON.stringify({
+        vehicle: 'car',
+        destination: { lat: 10.768, lng: 106.706 },
+        origins: [{ id: 'q7', lat: 10.7294, lng: 106.7176 }],
+      }),
+    }),
+    env,
+    undefined,
+    {
+      dailyCounter: new Map(),
+      fetchFn: async (url) => {
+        const u = String(url);
+        calledHosts.push(new URL(u).hostname);
+        if (u.includes('router.project-osrm.org')) {
+          return new Response('unavailable', { status: 503 });
+        }
+        return new Response(
+          JSON.stringify({
+            code: 'Ok',
+            routes: [{ distance: 5643.5, duration: 407.1, geometry: { coordinates: streetGeometry } }],
+          }),
+          { status: 200 },
+        );
+      },
+    },
+  );
+  assert.equal(carRes.status, 200);
+  assert.deepEqual(calledHosts, ['router.project-osrm.org', 'routing.openstreetmap.de']);
+  const carData = await carRes.json();
+  assert.ok(carData.results[0].metrics.durationMillis > motoData.results[0].metrics.durationMillis);
+
+  // If both providers fail, return metrics: null (never a synthetic 2-point straight line)
+  const failedUpstreamRes = await handleWorkerRequest(
+    new Request('https://midspot.workers.dev/api/road-routes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.82' },
+      body: JSON.stringify({
+        vehicle: 'car',
+        destination: { lat: 10.768, lng: 106.706 },
+        origins: [{ id: 'q7', lat: 10.7294, lng: 106.7176 }],
+      }),
+    }),
+    env,
+    undefined,
+    {
+      dailyCounter: new Map(),
+      fetchFn: async () => new Response('down', { status: 503 }),
+    },
+  );
+  assert.equal(failedUpstreamRes.status, 200);
+  const failedData = await failedUpstreamRes.json();
+  assert.equal(failedData.results[0].metrics, null);
+
+  // Invalid payload -> 400; rate limit -> 429
+  const badPayload = await handleWorkerRequest(
+    new Request('https://midspot.workers.dev/api/road-routes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.83' },
+      body: JSON.stringify({ vehicle: 'plane', destination: { lat: 10.7, lng: 106.7 }, origins: [] }),
+    }),
+    env,
+  );
+  assert.equal(badPayload.status, 400);
+
+  const limitedEnv = {
+    ...env,
+    MY_RATE_LIMITER: { limit: async () => ({ success: false }) },
+  };
+  const rateBlocked = await handleWorkerRequest(
+    new Request('https://midspot.workers.dev/api/road-routes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.84' },
+      body: JSON.stringify({
+        vehicle: 'motorcycle',
+        destination: { lat: 10.768, lng: 106.706 },
+        origins: [{ id: 'q7', lat: 10.7294, lng: 106.7176 }],
+      }),
+    }),
+    limitedEnv,
+  );
+  assert.equal(rateBlocked.status, 429);
+});

@@ -26,6 +26,7 @@ export interface WorkerExecutionContext {
 
 export interface WorkerEnv {
   GOOGLE_MAPS_SERVER_KEY?: string;
+  VIETMAP_SERVICES_KEY?: string;
   TURNSTILE_SECRET?: string;
   TURNSTILE_HOSTNAMES?: string;
   DAILY_IP_SEARCH_LIMIT?: string;
