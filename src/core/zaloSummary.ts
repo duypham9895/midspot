@@ -7,6 +7,7 @@ export function formatMidpointZaloSummary(
   etas: readonly EtaEntry[],
   searchLabel: string,
   mapsSearchUrl: string,
+  vehicleLabel?: string,
 ): string {
   if (etas.length === 0) return '';
   const maxMinutes = Math.max(...etas.map((e) => e.durationMinutes));
@@ -14,8 +15,9 @@ export function formatMidpointZaloSummary(
   const spreadMinutes = Math.max(0, maxMinutes - minMinutes);
   const breakdown = etas.map((e) => `${e.originLabel} (${e.durationMinutes}p)`).join(' · ');
   const riverNote = midpoint.crossesMajorRiver ? ' · Có qua cầu' : '';
+  const modeLabel = vehicleLabel ? `${searchLabel} · ${vehicleLabel}` : searchLabel;
   return [
-    `[Midspot] Điểm hẹn công bằng quanh ${midpoint.zoneLabel} (${searchLabel}):`,
+    `[Midspot] Điểm hẹn công bằng quanh ${midpoint.zoneLabel} (${modeLabel}):`,
     `• Xa nhất ${maxMinutes} phút · chênh ${spreadMinutes}p${riverNote}`,
     `• Từ các mốc: ${breakdown}`,
     `• Xem quán quanh tâm: ${mapsSearchUrl}`,

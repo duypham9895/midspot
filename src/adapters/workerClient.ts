@@ -15,6 +15,17 @@ export interface RemoteAutocompleteSuggestion {
   secondaryText: string;
 }
 
+export type RoadRouteVehicle = 'motorcycle' | 'car';
+
+export interface RoadRouteItem {
+  id: string;
+  metrics: {
+    distanceMeters: number;
+    durationMillis: number;
+    coordinates: [number, number][];
+  } | null;
+}
+
 export interface ExactEtaMatrixEntry {
   originId: string;
   placeId: string;
@@ -130,6 +141,14 @@ export function createWorkerClient(options?: {
 
     resolveShortMapsUrl(url: string) {
       return postJson<{ origin: OriginPoint; resolvedUrl: string }>('/api/resolve-short-url', { url });
+    },
+
+    fetchRoadRoutes(params: {
+      origins: readonly { id: string; lat: number; lng: number }[];
+      destination: { lat: number; lng: number };
+      vehicle: RoadRouteVehicle;
+    }) {
+      return postJson<{ vehicle: RoadRouteVehicle; results: RoadRouteItem[] }>('/api/road-routes', params);
     },
 
     searchVenues(params: {

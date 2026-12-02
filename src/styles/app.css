@@ -628,6 +628,23 @@ small { font-size: var(--text-sm); }
 
 .midpoint-summary-meta { margin-block-start: -4px; }
 .midpoint-primary-cta { inline-size: 100%; }
+.vehicle-toggle { display: flex; flex-wrap: wrap; gap: 8px; }
+.eta-list li:has(.eta-row-btn) { display: block; }
+.eta-row-btn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: start;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: start;
+}
+.eta-row-btn > span:first-child { overflow-wrap: anywhere; }
+.eta-row-btn[aria-pressed="true"] { background: var(--accent-tint); }
 
 .map-back-btn {
   position: absolute;
@@ -711,7 +728,7 @@ small { font-size: var(--text-sm); }
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .icon-button:hover, .city-button:hover, .sheet-toggle:hover, .map-back-btn:hover { background: var(--bg-elevated); color: var(--fg-primary); }
+  .icon-button:hover, .city-button:hover, .sheet-toggle:hover, .map-back-btn:hover, .eta-row-btn:hover { background: var(--bg-elevated); color: var(--fg-primary); }
   .pill:hover:not(:disabled), .suggestions button:hover:not(:disabled) { background: var(--rule); }
   .category[aria-pressed="true"]:hover { background: var(--cta-bg); color: var(--cta-fg); }
   .cta-btn:hover:not(:disabled) { opacity: 0.9; }
